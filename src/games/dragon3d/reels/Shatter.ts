@@ -1,13 +1,12 @@
 import { Euler, InstancedMesh, MeshStandardMaterial, Object3D, TetrahedronGeometry, Vector3 } from 'three';
-import { cellSymbol } from '@/engine/headless';
 import { config, scene3d } from '../config';
 import { clamp01, easeOut } from '../gl/Timeline';
 import type { Tile } from './Tile';
 
 const S = scene3d.shatter;
 const N = scene3d.nest, L = N.loot;
-/** Where the treasures lie in the hoard, shares of the window (printed by tools/art/nest.py). */
-const SPOTS: Record<string, number[][]> = N.spots;
+/** The heaps of gold on the ground of the scenery, game px. */
+const HEAPS: number[][] = N.heaps;
 const EX = config.canvas.width / 2, EY = -config.canvas.height / 2;
 const CX = config.reelOffsetX + config.reelAreaWidth / 2;
 const CY = -(config.reelOffsetY! + config.reelAreaHeight / 2);
@@ -19,7 +18,7 @@ const piece = (x: number, y: number, z: number): Piece => ({
   home: new Vector3(x, y, z), pos: new Vector3(x, y, z), vel: new Vector3(), rot: new Euler(), spin: new Vector3(), size: 1, delay: 0,
 });
 
-/** Breaks the reel field: tiles fly at the player (`explode`), with stone splinters; brings the treasures out of the nest (`loot`) and back into it (`sack`). */
+/** Breaks the reel field: tiles fly at the player (`explode`), with stone splinters; brings the treasures from the heaps of gold (`loot`) and back (`sack`). */
 export class Shatter {
   readonly splinters: InstancedMesh;
   private tiles: { tile: Tile; p: Piece }[] = [];
@@ -70,12 +69,10 @@ export class Shatter {
   private gather(tiles: Tile[], mode: 'loot' | 'sack', ms: number): void {
     this.take(tiles, mode);
     this.span = (ms * 60) / 1000;
-    for (const { tile, p } of this.tiles) {
-      const spots = SPOTS[cellSymbol(tile.symbolId)] ?? SPOTS.gold;
-      const [u, v] = spots[Math.floor(Math.random() * spots.length)];
+    for (const { p } of this.tiles) {
+      const [x, y] = HEAPS[Math.floor(Math.random() * HEAPS.length)];
       const k = 1 + N.depth / scene3d.cameraDistance;
-      const x = config.reelOffsetX + u * config.reelAreaWidth, y = config.reelOffsetY! + v * config.reelAreaHeight;
-      p.vel.set(EX + (x - EX) * k, EY - (y + EY) * k, 20 - N.depth); // its place in the hoard
+      p.vel.set(EX + (x - EX) * k, EY - (y + EY) * k, 20 - N.depth); // its heap
       p.spin.set(rnd(L.spin), rnd(L.spin), rnd(L.spin));
       p.size = 0;
     }

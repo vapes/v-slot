@@ -28,10 +28,11 @@ export interface NestShowParts {
  * In: the dragon spits fire at its hatchlings, they flee to the right out of the
  * picture, it dives behind the reels and rushes after them to the right,
  * breaking the gates from behind; the hunt goes on far away in the sky
- * (SkyChase, for all free spins). The nest lies open: "YOU
- * WON N FREE SPINS", then its treasures fly out onto the reels.
- * Out: the dragon comes back, knocks the treasures into the nest again and
- * sits down on its gold; "TOTAL WIN"; dawn, the gates close and it climbs
+ * (SkyChase, for all free spins). Only the frame is left, the
+ * scenery shows through it: "YOU WON N FREE SPINS", then the treasures fly out
+ * of the heaps of gold on the ground onto the reels.
+ * Out: the dragon comes back, knocks the treasures back onto the heaps and
+ * sits down behind the frame; "TOTAL WIN"; dawn, the gates close and it climbs
  * back onto the frame.
  */
 export class NestShow {
@@ -57,7 +58,6 @@ export class NestShow {
     this.shatter.explode(reels.field);
     this.smash();
     await this.time.run(S.wordsMs * k);
-    frame.nest.mood = 'words';
     const word = t('feature.spins', { n: spins });
     await Promise.all([flight, text.show([
       { kind: 'title', text: t('feature.intro'), y: -152 }, { kind: 'text', text: t('feature.won'), y: -92 },
@@ -66,13 +66,12 @@ export class NestShow {
     await this.rob(grid, k);
   }
 
-  /** The treasures fly out of the hoard onto the reels. */
+  /** The treasures fly out of the heaps of gold onto the reels. */
   private async rob(grid: string[][], k: number): Promise<void> {
     const { reels, frame, fire } = this.p;
     this.shatter.reset();
     reels.snapTo(grid);
     reels.update(0); // everything in its cell: that is where the treasures fly to
-    frame.nest.mood = 'open';
     const ms = N.loot.ms * k;
     this.shatter.loot(reels.field, ms, at => fire.burst(at.clone().setZ(24), 3, 34, 46));
     await this.time.run(ms, (p) => { if (p > 0.5) frame.separators = true; });
@@ -90,9 +89,7 @@ export class NestShow {
     reels.douse();
     this.shatter.sack(reels.field, N.loot.ms * 0.6 * k);
     this.smash();
-    frame.nest.mood = 'open';
     await Promise.all([back, this.time.run(N.loot.ms * 0.6 * k)]);
-    frame.nest.mood = 'words';
     reels.clearSticky();
     const money = (p: number) => formatMoney(config, Math.round(total * p));
     await text.show([{ kind: 'title', text: t('feature.total'), y: -48 }, { kind: 'money', text: money(0), y: 46 }],
@@ -102,11 +99,10 @@ export class NestShow {
     // the gates come down
     this.shatter.reset();
     reels.clearWins(); // lights on again after the hatching
-    frame.mend();
     reels.enter(baseGrid, -1, S.enterMs * k);
     await Promise.all([
       director.follow([director.pose, ...scene3d.flights.climb as Pose[]], S.climbMs * k, this.time, { home: true }),
-      this.time.run(S.enterMs * k, (p) => { if (p > 0.6) frame.separators = true; }),
+      this.time.run(S.enterMs * k, (p) => { if (p > 0.6) frame.separators = true; }).then(() => frame.mend()),
     ]);
   }
 
@@ -115,7 +111,6 @@ export class NestShow {
   private smash(): void {
     const { frame, fire } = this.p;
     frame.smash();
-    frame.separators = false;
     this.tremble = 1.6;
     fire.burst(CENTER, 70, 190, 300);
   }
@@ -123,6 +118,7 @@ export class NestShow {
   update(dt: number): void {
     this.time.update(dt);
     this.shatter.update(dt);
+    this.p.world.hole = this.p.frame.open;
     this.tremble *= 0.9 ** dt;
     const a = this.tremble > 0.02 ? this.tremble * 7 : 0;
     this.p.field.position.set((Math.random() - 0.5) * a, (Math.random() - 0.5) * a, 0);

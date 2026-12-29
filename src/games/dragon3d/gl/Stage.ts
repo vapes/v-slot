@@ -48,7 +48,7 @@ export class Stage {
   get canvas(): HTMLCanvasElement { return this.renderer.domElement; }
 
   start(update: (dt: number) => void): void {
-    // shaders of things that are still hidden (the burning hole, splinters): no hitch in the middle of a flight
+    // shaders of things that are still hidden (splinters, babies): no hitch in the middle of a flight
     this.renderer.compile(this.main, this.camera);
     this.renderer.setAnimationLoop((now: number) => {
       const ms = now - this.last;

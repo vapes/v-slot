@@ -15,7 +15,7 @@
     "dragon:reels": "node src/games/dragon/tools/build-reels.mjs",
     "dragon3d:reels": "node src/games/dragon3d/tools/build-reels.mjs",
     "dragon3d:sim": "tsx src/games/dragon3d/tools/simulate.ts",
-    "dragon3d:art": "python3 src/games/dragon3d/tools/art/scene.py && python3 src/games/dragon3d/tools/art/cutouts.py && python3 src/games/dragon3d/tools/art/atlas.py && python3 src/games/dragon3d/tools/art/nest.py",
+    "dragon3d:art": "python3 src/games/dragon3d/tools/art/scene.py && python3 src/games/dragon3d/tools/art/cutouts.py && python3 src/games/dragon3d/tools/art/atlas.py",
     "dragon3d:model": "node src/games/dragon3d/tools/prepare-model.mjs",
     "dragon:slice": "python3 src/games/dragon/tools/slice-skin.py",
     "dragon:video": "python3 src/games/dragon/tools/make-video-bg.py",

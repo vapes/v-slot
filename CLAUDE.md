@@ -26,7 +26,7 @@ V-Slot is a multi-game slot platform: a shared **engine** (reels, spin pipeline,
 | `npm run dragon:slice` | Re-slice dragon art from `src/games/dragon/art/source.png` (Pillow + numpy) |
 | `npm run dragon:video` | Dragon animated background: `art/bg-video.mp4` → muted `bg.mp4` + `bg.webm`, overlay cut from `bg.jpg`, tight spin sprite (needs ffmpeg) |
 | `npm run dragon3d:reels` / `dragon3d:sim` | Same tools as `dragon:*` for dragon3d's own copy of the math |
-| `npm run dragon3d:art` | Join the painted background sheet + depth map; reel frame and SPIN ring out of `src/games/dragon/art/source.png`; symbols, buttons and icons out of the painted sheets in `src/games/dragon3d/art/atlas/`; the riches behind the reels (`nest.jpg`) (opencv-python-headless, scipy, numba) |
+| `npm run dragon3d:art` | Join the painted background sheet + depth map; reel frame and SPIN ring out of `src/games/dragon/art/source.png`; symbols, buttons and icons out of the painted sheets in `src/games/dragon3d/art/atlas/` (opencv-python-headless, scipy, numba) |
 | `npm run dragon3d:model` | Rebuild `dragon.glb` (repaint, glow map, compression) from `src/games/dragon3d/art/dragon-model.glb`; tool packages are listed in the script |
 
 Verification: `npm run check` + `npm test` always; `npm run qa` for anything visual. URL switches (see `engine/core/devFlags.ts`): `?force=feature,anticipation` and `?debug=pipeline` in dev builds, `?seed=<n>` for a reproducible math RNG (dev + demo), `?lang=`, `?mode=real`, `?mode=show`. In dev builds `window.__vslot` (`engine/core/qaHooks.ts`) exposes `spin()`, `openPaytable()`, `state()` and the event log for Playwright / agents.

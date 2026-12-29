@@ -18,6 +18,7 @@ export class World {
   /** Rising sparks, drawn in the main layer over the frame. */
   readonly embers = buildEmbers(this.uniforms, scene3d.embers, 20);
   private night = 0;
+  private card: Mesh;
 
   constructor(private stage: Stage) {
     const { world, worldCamera: cam } = stage;
@@ -25,12 +26,12 @@ export class World {
     const k = (Math.tan((cam.fov * Math.PI) / 360) * 2) / H, { top, height } = scene3d.scenery;
     const ray = (u: number, v: number) => new Vector3((u - 0.5) * W * k, (H / 2 + top - v * height) * k, -1);
     world.add(buildScenery(this.uniforms, artTexture('scene'), artTexture('depth'), ray));
-    this.addOccluder();
+    this.card = this.addOccluder();
     world.add(cam);
   }
 
   /** The reels cover half of the screen: an invisible depth-only card keeps the background shader from running there. */
-  private addOccluder(): void {
+  private addOccluder(): Mesh {
     const cam = this.stage.worldCamera;
     const k = (Math.tan((cam.fov * Math.PI) / 360) * 2 * 1.2) / H;
     const m = new Mesh(
@@ -40,7 +41,11 @@ export class World {
     m.position.set((config.reelOffsetX + config.reelAreaWidth / 2 - W / 2) * k, (H / 2 - config.reelOffsetY! - config.reelAreaHeight / 2) * k, -1.2);
     m.renderOrder = -10;
     cam.add(m);
+    return m;
   }
+
+  /** The reels are broken: the scenery is seen through the frame. */
+  set hole(on: boolean) { this.card.visible = !on; }
 
   setNight(on: boolean): void { this.night = on ? 1 : 0; }
 
