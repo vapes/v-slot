@@ -1,5 +1,5 @@
 import {
-  AnimationMixer, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D, SphereGeometry, Vector3,
+  type AnimationAction, AnimationMixer, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D, SphereGeometry, Vector3,
 } from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { dragonModel, symbolTexture } from '../assets';
@@ -8,6 +8,7 @@ import { clamp01, easeOutBack } from '../gl/Timeline';
 import { EGG, eggShell } from './eggShell';
 
 const H = scene3d.hatch;
+const WING_BEAT = 1.7;
 let shell: ReturnType<typeof eggShell> | undefined;
 
 /** One 3D egg with a baby dragon inside: a small copy of the big one with a baby's big head. */
@@ -20,6 +21,7 @@ export class Hatchling extends Group {
   private skin: MeshStandardMaterial;
   private head: Object3D | undefined;
   private mixer: AnimationMixer;
+  private wings: AnimationAction;
 
   constructor(private yaw: number) {
     super();
@@ -54,7 +56,8 @@ export class Hatchling extends Group {
     this.mixer = new AnimationMixer(body);
     const clip = this.mixer.clipAction(animations.find(a => a.name === 'fly')!);
     clip.time = Math.random();
-    clip.timeScale = 1.7;
+    clip.timeScale = WING_BEAT;
+    this.wings = clip;
     clip.play();
     this.add(this.core, this.cup, ...this.shards.map(s => s.mesh), this.baby);
   }
@@ -79,6 +82,7 @@ export class Hatchling extends Group {
       mesh.scale.setScalar(Math.max(0.001, 1 - p ** 3));
     }
     this.core.material.opacity = 1 - clamp01(p * 2.5);
+    this.core.visible = p < 0.4; // invisible but still in the depth buffer it would punch a hole into the fire
     this.shellMat.emissiveIntensity = 1.4 - 0.85 * p;
     const out = easeOutBack(clamp01(p * 1.5), 1.6);
     const b = H.baby;
@@ -88,13 +92,18 @@ export class Hatchling extends Group {
     this.baby.scale.setScalar(b.scale * (0.25 + 0.75 * out));
   }
 
-  /** Off to the sky, the cup stays behind and fades with it; p 0..1. */
-  leave(p: number): void {
-    const b = H.baby;
-    this.baby.position.set(b.x + Math.sin(this.yaw) * 160 * p * p, b.y + 620 * p * p, b.z + 60 * p);
-    this.baby.rotation.set(0.15 - 0.5 * p, this.yaw, 0);
-    this.cup.scale.setScalar(Math.max(0.001, 1 - p));
+  /** Runs from the fire: a startled hop, a turn, then off to the right by `way` px; the cup stays behind and burns away. p 0..1. */
+  flee(p: number, way: number): void {
+    const b = H.baby, c = H.chase;
+    const turn = clamp01(p / 0.22), run = clamp01((p - 0.1) / 0.9) ** 1.7;
+    this.wings.timeScale = WING_BEAT * (1 + (c.wings - 1) * turn);
+    this.baby.position.set(b.x + way * run, b.y + c.hop * Math.sin(turn * Math.PI / 2) + Math.sin(p * 21 + this.yaw * 4) * 16 * turn * (1 - p), b.z);
+    this.baby.rotation.set(0.15 * (1 - turn), this.yaw + (Math.PI / 2 - this.yaw) * turn, 0);
+    this.cup.scale.setScalar(Math.max(0.001, 1 - clamp01((p - 0.15) * 2)));
   }
+
+  /** Where the baby is (world). */
+  whereIs(out: Vector3): Vector3 { return this.baby.getWorldPosition(out); }
 
   update(dt: number): void {
     if (!this.baby.visible) return;

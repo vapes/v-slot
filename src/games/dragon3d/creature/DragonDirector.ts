@@ -68,15 +68,16 @@ export class DragonDirector {
   /** The nest has the dragon. */
   get busy(): boolean { return this.feature; }
   holds(ticket: number): boolean { return this.flight === ticket; }
-  take(): number {
-    this.dragon.stopBreath();
+  /** `burning`: it keeps breathing fire while it takes off. */
+  take(burning = false): number {
+    if (!burning) this.dragon.stopBreath();
     this.dragon.play('fly', 0.25);
     return ++this.flight;
   }
   steer(pose: Pose): void { this.dragon.fly(pose); }
 
   /** Fire on the wing. */
-  blow(target: () => Vector3, ms: number, size: number): void { this.dragon.breathe(target, ms, 1, { size, spread: 0.16 }); }
+  blow(target: () => Vector3, ms: number, size: number, spread = 0.16): void { this.dragon.breathe(target, ms, 1, { size, spread }); }
 
   /** Out of sight (deep in the lair). */
   set hidden(v: boolean) { this.dragon.group.visible = !v; }
@@ -86,13 +87,13 @@ export class DragonDirector {
     const { dragon } = this;
     const path = outOfSight(scene3d.flights[name] as Pose[], view.top);
     const home = name === 'return' || name === 'rise';
-    const start = name === 'hide' || name === 'dive' ? [dragon.at] : [];
+    const start = name === 'chase' || name === 'dive' ? [dragon.at] : [];
     const keys = [...start, ...path, ...(home ? [dragon.perch] : [])];
-    const ticket = this.take();
+    const ticket = this.take(name === 'chase');
     let landing = false;
     await time.run(ms, (p) => {
       if (!this.holds(ticket)) return;
-      dragon.fly(flightPose(keys, name === 'burst' ? p ** 1.25 : easeInOut(p)));
+      dragon.fly(flightPose(keys, name === 'burst' || name === 'chase' ? p ** 1.25 : easeInOut(p)));
       if (home && !landing && p > 0.72) { landing = true; dragon.play('idle', 0.6); }
     });
     if (home && this.holds(ticket)) dragon.fly(null);
