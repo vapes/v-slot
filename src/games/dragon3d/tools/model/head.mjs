@@ -1,8 +1,8 @@
 import { readFileSync } from 'fs';
 import { Matrix4, Vector3 } from 'three';
 import { islands } from './mesh.mjs';
-import { scutes } from './parts.mjs';
-import { HEAD_AT } from './skin.mjs';
+import { addPart, scutes } from './parts.mjs';
+import { PART_AT } from './skin.mjs';
 
 /** The old head goes from here on (model units: x = outwards, y up, z forward); the new one covers the cut. */
 const CUT = 8.4;
@@ -12,8 +12,8 @@ const THROAT = { plates: 16, arc: 1.12, lift: 0.38, point: 0.9, sides: 12 };
 
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-/** Puts the head sculpted in Blender (tools/head/) on the skeleton instead of the old one, and shapes the neck for it. */
-export function sculptedHead(doc, mesh, file) {
+/** Puts the head sculpted in Blender (tools/sculpt/) on the skeleton instead of the old one, and shapes the neck for it. */
+export function sculptedHead(doc, mesh, dir) {
   const skin = doc.getRoot().listSkins()[0];
   const names = skin.listJoints().map(j => j.getName());
   const joint = (name) => names.findIndex(n => n.startsWith(name));
@@ -44,27 +44,19 @@ export function sculptedHead(doc, mesh, file) {
   const line = [[0, skull.y - 0.6, skull.z - 0.4], ...[nape, chest, place('spine3')].map(({ y, z }) => [0, y, z])];
   scutes(mesh, mesh.tris.slice(), { line, ...THROAT });
 
-  const parts = JSON.parse(readFileSync(file, 'utf8'));
-  for (const [name, bone] of [['head', 'head1'], ['jaw', 'ago1']]) add(mesh, parts[name], HEAD_AT[name], joint(bone));
+  for (const [name, bone] of [['head', 'head1'], ['jaw', 'ago1']]) {
+    const part = JSON.parse(readFileSync(`${dir}/${name}.json`, 'utf8'));
+    for (const side of [1, -1]) addPart(mesh, part, PART_AT[name], side, vertexOf(part, side, joint(bone)), true);
+  }
 }
 
-/** One half of a part and its mirror image; its (outwards, forward, up) become the model's (x, z, y). */
-function add({ verts, tris }, { frame: [[z0, y0], angle, k], p, n, t, uv }, [u0, v0, size], bone) {
+/** Only one half was sculpted; its (outwards, forward, up) become the model's (x, z, y). */
+function vertexOf({ frame: [[z0, y0], angle, k], p, n }, side, bone) {
   const [c, s] = [Math.cos(angle), Math.sin(angle)];
-  for (const side of [1, -1]) {
-    const turn = (a, i, dy, dz) => [a[i] * side, dy + a[i + 1] * s + a[i + 2] * c, dz + a[i + 1] * c - a[i + 2] * s];
-    const seen = new Map();
-    const corner = (m) => {
-      const i = t[m] * 3, key = `${t[m]},${uv[m * 2]},${uv[m * 2 + 1]}`;
-      if (!seen.has(key)) {
-        const flat = Math.abs(p[i]) < 1e-3 ? [0, n[i + 1], n[i + 2]] : n.slice(i, i + 3); // no crease in the middle
-        seen.set(key, verts.push({ p: turn(p.slice(i, i + 3).map(x => x * k), 0, y0, z0), n: turn(flat, 0, 0, 0), uv: [(u0 + uv[m * 2] * size) / 1024, (v0 + uv[m * 2 + 1] * size) / 1024], j: [bone, 0, 0, 0], w: [1, 0, 0, 0] }) - 1);
-      }
-      return seen.get(key);
-    };
-    for (let m = 0; m < t.length; m += 3) {
-      const f = [corner(m), corner(m + 1), corner(m + 2)];
-      tris.push(side > 0 ? f.reverse() : f);
-    }
-  }
+  const turn = ([x, u, v], dy, dz) => [x * side, dy + u * s + v * c, dz + u * c - v * s];
+  return (i) => {
+    const place = p.slice(i * 3, i * 3 + 3), normal = n.slice(i * 3, i * 3 + 3);
+    if (Math.abs(place[0]) < 1e-3) normal[0] = 0; // no crease in the middle
+    return { p: turn(place.map(x => x * k), y0, z0), n: turn(normal, 0, 0), j: [bone, 0, 0, 0], w: [1, 0, 0, 0] };
+  };
 }

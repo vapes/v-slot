@@ -52,3 +52,20 @@ export function scutes(mesh, body, { line, plates, arc, lift, point = 0, sides =
     }
   }
 }
+
+/**
+ * A part sculpted in Blender (tools/sculpt/). `vertex(i)` → place, normal and bones of its
+ * vertex on this side of the body; side −1 = the mirror image. `at` = x, y, size in the atlas.
+ */
+export function addPart({ verts, tris }, { t, uv }, [u0, v0, size], side, vertex, flip = false) {
+  const seen = new Map();
+  const corner = (m) => {
+    const key = `${t[m]},${uv[m * 2]},${uv[m * 2 + 1]}`;
+    if (!seen.has(key)) seen.set(key, verts.push({ ...vertex(t[m]), uv: [(u0 + uv[m * 2] * size) / 1024, (v0 + uv[m * 2 + 1] * size) / 1024] }) - 1);
+    return seen.get(key);
+  };
+  for (let m = 0; m < t.length; m += 3) {
+    const f = [corner(m), corner(m + 1), corner(m + 2)];
+    tris.push(side < 0 !== flip ? f.reverse() : f);
+  }
+}

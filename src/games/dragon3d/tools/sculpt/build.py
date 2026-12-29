@@ -1,14 +1,14 @@
-"""Sculpts the dragon's head in Blender → art/dragon-head.json + dragon-head-{color,glow,normal,rough}.webp.
+"""Sculpts parts of the dragon in Blender → art/sculpt/<part>.json + <part>-{color,glow,normal,rough}.webp.
 
   uv venv -p 3.13 /tmp/blender && uv pip install -p /tmp/blender/bin/python bpy==5.2.6 pillow scikit-image scipy
-  /tmp/blender/bin/python src/games/dragon3d/tools/head/build.py src/games/dragon3d/art
+  /tmp/blender/bin/python src/games/dragon3d/tools/sculpt/build.py src/games/dragon3d/art/sculpt <head | jaw | paw | arm | strut>
 
-clay.py = distance fields, shape.py = the forms, paint.py = scales and colours.
-Only one half is built; model/head.mjs mirrors it onto the skeleton. Then run `npm run dragon3d:model`.
+clay.py = distance fields, shape.py + paint.py = skull and jaw, paw.py = front paw, wing.py = wing bones.
+Of head and jaw only one half is built. model/head.mjs, paws.mjs and wings.mjs put the
+parts on the skeleton: run `npm run dragon3d:model` afterwards.
 """
 import json
 import os
-import pickle
 import sys
 
 import bpy  # first: it brings bmesh
@@ -18,13 +18,15 @@ from PIL import Image
 from skimage.measure import marching_cubes
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import paw  # noqa: E402
 import shape  # noqa: E402
+import wing  # noqa: E402
 from paint import paint  # noqa: E402
 
 OUT = sys.argv[1]
 VOXEL = float(os.environ.get('VOXEL', 0.04))
-SIZE = 1024  # px of one part; the two stand side by side
-FACES = {'head': 6200, 'jaw': 2600}
+SIZE = {'head': 1024, 'jaw': 512, 'paw': 512, 'arm': 512, 'strut': 208}[sys.argv[2]]  # px of the maps
+FACES = {'head': 6200, 'jaw': 2600, 'paw': 3000, 'arm': 2800, 'strut': 260}
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -72,7 +74,8 @@ def light_mesh(name, points, faces):
     bpy.ops.object.modifier_apply(modifier='few')
     bm = bmesh.new()
     bm.from_mesh(o.data)
-    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 0), plane_no=(1, 0, 0), clear_inner=True, dist=1e-3)
+    if name in shape.FRAMES:
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 0), plane_no=(1, 0, 0), clear_inner=True, dist=1e-3)
     bmesh.ops.triangulate(bm, faces=bm.faces[:])
     bm.to_mesh(o.data)
     bm.free()
@@ -118,13 +121,13 @@ def bake(low, high, source):
     return px.reshape(SIZE, SIZE, 4)[::-1, :, :3].copy()
 
 
-def build(name, sculpt):
+def build(name, sculpt, paint):
     maps = {}
     clay = sculpt(VOXEL)
     points, faces, _, _ = marching_cubes(clay.d, 0)
     points, faces = points * clay.voxel + clay.low, faces[:, ::-1]
     low = light_mesh(name, points, faces)
-    color, glow, rough, push = paint(name, points)
+    color, glow, rough, push = paint(points)
     high = make(name, points, faces)
     high = make(name + '-high', points + normals(high) * push[:, None], faces)
     for key, values in (('paint', color), ('shine', glow), ('matt', np.repeat(rough[:, None], 3, 1))):
@@ -137,26 +140,26 @@ def build(name, sculpt):
     maps['normal'] = bake(low, high, None)
     m = low.data
     uv = m.uv_layers.active.data
+    if name == 'paw':
+        names, finger, share = paw.bones(np.array([v.co for v in m.vertices]))
+        extra = {'fingers': names, 'finger': finger.tolist(), 'share': share.round(3).ravel().tolist()}
+    else:
+        extra = {'frame': shape.FRAMES[name]} if name in shape.FRAMES else {}
     return maps, {
-        'frame': shape.FRAMES[name],
+        **extra,
         'p': [round(float(c), 4) for v in m.vertices for c in v.co],
         'n': [round(float(c), 4) for v in m.vertices for c in v.normal],
         't': [i for f in m.polygons for i in f.vertices],
         'uv': [round(float(c), 5) for f in m.polygons for i in f.loop_indices for c in (uv[i].uv[0], 1 - uv[i].uv[1])],  # per corner
     }
 
-if os.fork() == 0:  # both parts at the same time
-    with open(OUT + '/.jaw.tmp', 'wb') as f:
-        pickle.dump(build('jaw', shape.jaw), f)
-    os._exit(0)
-head = build('head', shape.head)
-assert os.wait()[1] == 0
-with open(OUT + '/.jaw.tmp', 'rb') as f:
-    jaw = pickle.load(f)
-os.remove(OUT + '/.jaw.tmp')
-parts = {'head': head[1], 'jaw': jaw[1]}
-for key in head[0]:
-    picture = (np.clip(np.concatenate([head[0][key], jaw[0][key]], 1), 0, 1) * 255).astype(np.uint8)
-    Image.fromarray(picture if key != 'rough' else picture[..., 0]).save(f'{OUT}/dragon-head-{key}.webp', quality=92, method=6)
-with open(f'{OUT}/dragon-head.json', 'w') as f:
-    json.dump(parts, f, separators=(',', ':'))
+name = sys.argv[2]
+if name in shape.FRAMES:
+    maps, part = build(name, {'head': shape.head, 'jaw': shape.jaw}[name], lambda p: paint(name, p))
+else:
+    maps, part = build(name, *{'paw': (paw.sculpt, paw.paint), 'arm': (wing.arm, wing.paint_arm), 'strut': (wing.strut, wing.paint_strut)}[name])
+for key, picture in maps.items():
+    picture = (np.clip(picture, 0, 1) * 255).astype(np.uint8)
+    Image.fromarray(picture if key != 'rough' else picture[..., 0]).save(f'{OUT}/{name}-{key}.webp', quality=92, method=6)
+with open(f'{OUT}/{name}.json', 'w') as f:
+    json.dump(part, f, separators=(',', ':'))

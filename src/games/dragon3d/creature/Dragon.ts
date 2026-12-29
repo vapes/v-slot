@@ -5,7 +5,7 @@ import {
 import { scene3d } from '../config';
 import { aimChain } from './aim';
 import type { Pose } from './flight';
-import { moonRim } from './moonRim';
+import { skinLight } from './skinLight';
 import { liftHead, towardsPlayer } from './headLift';
 import { PawGrip } from './PawGrip';
 import type { FireBreath, JetShape } from './FireBreath';
@@ -30,6 +30,8 @@ export class Dragon {
   private jaw: Bone;
   private head: Bone;
   private skin: MeshStandardMaterial;
+  /** Golden light from below; brighter while it breathes fire. */
+  private under: { value: number };
   private look = new Vector3();
   private lookGoal = new Vector3();
   private aim = 0;
@@ -65,7 +67,7 @@ export class Dragon {
     });
     this.skin = body!.material as MeshStandardMaterial;
     this.lift = liftHead(body!, new Map(this.chain.map(({ bone: b }, i) => [b, [0.3, 0.7, 1][i]])));
-    moonRim(this.skin);
+    this.under = skinLight(this.skin);
     this.skin.envMapIntensity = 0.55;
     this.group.add(gltf.scene);
     this.grip = new PawGrip(gltf.scene);
@@ -160,6 +162,7 @@ export class Dragon {
     }
     if (b && blowing) this.fire.jet(this.mouth(), this.look, b.power, dt, b.shape);
     this.skin.emissiveIntensity = d.glow * (0.8 + 0.2 * Math.sin(this.time * 2.3)) + this.fire.glow * 0.8;
+    this.under.value = d.under.power + this.fire.glow * d.under.breath;
   }
 
   /** Small procedural drift, so the idle loop never looks looped. */
