@@ -2,8 +2,9 @@ import { type Group, Vector3 } from 'three';
 import { config, scene3d } from '../config';
 import { gameEvents } from '@/engine/headless';
 import { easeInOut, type Timeline } from '../gl/Timeline';
+import { view } from '../gl/view';
 import type { Dragon } from './Dragon';
-import { flightPose, type Pose } from './flight';
+import { flightPose, outOfSight, type Pose } from './flight';
 import type { FireBreath } from './FireBreath';
 
 const { reelOffsetX: RX, reelWidth: RW, cellHeight: CH, reelAreaWidth: AW, reelAreaHeight: AH } = config;
@@ -83,7 +84,7 @@ export class DragonDirector {
   /** A scripted flight (config.json → scene3d.flights) from where the dragon is; `return` and `rise` end on the perch. */
   async fly(name: keyof typeof scene3d.flights, ms: number, time: Timeline): Promise<void> {
     const { dragon } = this;
-    const path = scene3d.flights[name] as Pose[];
+    const path = outOfSight(scene3d.flights[name] as Pose[], view.top);
     const home = name === 'return' || name === 'rise';
     const start = name === 'hide' || name === 'dive' ? [dragon.at] : [];
     const keys = [...start, ...path, ...(home ? [dragon.perch] : [])];

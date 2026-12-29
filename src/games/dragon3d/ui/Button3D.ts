@@ -44,7 +44,7 @@ export class Button3D {
   private spinSpeed = 0;
   private icon: IconName | null = null;
 
-  constructor(readonly x: number, readonly y: number, readonly r: number, icons: IconName[], kind: ButtonKind = 'round') {
+  constructor(readonly x: number, public y: number, readonly r: number, icons: IconName[], kind: ButtonKind = 'round') {
     this.group.position.set(x, -y, 0);
     if (kind === 'hero') this.group.add(this.ring = paintedDisc());
     else {
@@ -59,6 +59,8 @@ export class Button3D {
     }
     if (icons.length) this.show(icons[0]);
   }
+
+  moveTo(y: number): void { this.y = y; this.group.position.y = -y; }
 
   hit(px: number, py: number): boolean { return (px - this.x) ** 2 + (py - this.y) ** 2 <= (this.r * 1.08) ** 2; }
 

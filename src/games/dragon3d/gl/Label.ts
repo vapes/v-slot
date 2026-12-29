@@ -1,5 +1,6 @@
 import { CanvasTexture, LinearFilter, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { config } from '../config';
+import { view } from './view';
 
 export const FONT = '"Roboto Condensed", "Arial Narrow", Arial, Helvetica, sans-serif';
 export const FONT_TITLE = '"Arial Black", Arial, sans-serif';
@@ -29,7 +30,7 @@ export class CanvasPlane extends Mesh<PlaneGeometry, MeshBasicMaterial> {
   constructor(order: number, zoom = 1) {
     super(new PlaneGeometry(1, 1), new MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
     this.renderOrder = order;
-    const css = Math.min(window.innerWidth / config.canvas.width, window.innerHeight / config.canvas.height);
+    const css = Math.min(window.innerWidth / config.canvas.width, window.innerHeight / view.height);
     this.res = Math.min(Math.max(css, 1) * Math.min(window.devicePixelRatio || 1, 2), 3) * zoom;
   }
 

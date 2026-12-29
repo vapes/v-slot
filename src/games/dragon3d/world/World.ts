@@ -21,12 +21,9 @@ export class World {
 
   constructor(private stage: Stage) {
     const { world, worldCamera: cam } = stage;
-    cam.updateMatrixWorld();
-    // ray through a point of the screen (0..1, y down), 1 unit deep
-    const ray = (u: number, v: number) => {
-      const p = new Vector3(u * 2 - 1, 1 - v * 2, 0.5).unproject(cam);
-      return p.multiplyScalar(-1 / p.z);
-    };
+    // ray through a point of the picture (0..1, y down), 1 unit deep; the picture is taller than the game box
+    const k = (Math.tan((cam.fov * Math.PI) / 360) * 2) / H, { top, height } = scene3d.scenery;
+    const ray = (u: number, v: number) => new Vector3((u - 0.5) * W * k, (H / 2 + top - v * height) * k, -1);
     world.add(buildScenery(this.uniforms, artTexture('scene'), artTexture('depth'), ray));
     this.addOccluder();
     world.add(cam);

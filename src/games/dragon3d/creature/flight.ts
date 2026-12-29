@@ -1,6 +1,9 @@
 /** Where the dragon is: game px (y down), z towards the player, model scale, yaw (0 = faces the player), pitch (< 0 = climbs). With a `roll` the pitch and roll are the dragon's own (it may fly sideways). */
 export type Pose = [x: number, y: number, z: number, scale: number, yaw: number, pitch: number, roll?: number];
 
+/** The same path on a tall screen: points above the game box go further up, out of sight. `above` = game px shown over the box. */
+export const outOfSight = (path: readonly Pose[], above: number): Pose[] => path.map(([x, y, ...rest]) => [x, y < 0 ? y - above * 1.4 : y, ...rest] as Pose);
+
 /** Smooth path through the poses (Catmull-Rom, clamped ends), `p` = 0..1. */
 export function flightPose(keys: readonly Pose[], p: number): Pose {
   const n = keys.length - 1;

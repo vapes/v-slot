@@ -1,6 +1,7 @@
 import { InstancedMesh, MeshStandardMaterial, Object3D } from 'three';
 import { config, scene3d } from '../config';
 import { uiTexture } from '../assets';
+import { view } from '../gl/view';
 import { coinGeometry } from '../world/coin';
 
 const { width: W, height: H } = config.canvas;
@@ -44,7 +45,7 @@ export class Coins {
   }
 
   rain(count: number): void {
-    for (let i = 0; i < count; i++) this.spawn(Math.random() * W, -30, (Math.random() - 0.5) * 1.5, 2 + Math.random() * 4, -Math.random() * 3);
+    for (let i = 0; i < count; i++) this.spawn(Math.random() * W, -30 - view.top, (Math.random() - 0.5) * 1.5, 2 + Math.random() * 4, -Math.random() * 3);
   }
 
   clear(): void {
@@ -61,7 +62,7 @@ export class Coins {
         c.vy += GRAVITY * dt;
         c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt;
         c.rx += c.sx * dt; c.ry += c.sy * dt;
-        c.alive = c.y < H + 60;
+        c.alive = c.y < H + view.bottom + 60;
       }
       this.busy ||= c.alive;
       o.position.set(c.x, -c.y, c.z);

@@ -1,6 +1,6 @@
 import { Group, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
 import { formatMoney, gameEvents, planWinTicks, t, WIN_TIERS, type TickSegment, type WinBoxPort } from '@/engine/headless';
-import { config, uiAnchor } from '../config';
+import { config, scene3d, uiAnchor } from '../config';
 import { CanvasPlane, FONT_TITLE, Label, Plate } from '../gl/Label';
 import type { Taps } from '../gl/Taps';
 import { Coins } from './Coins';
@@ -17,7 +17,7 @@ const GOLD_TEXT = ['#FFF8D0', '#FFD34A', '#FF8A00', '#C2410C'];
 
 /** Full-screen dimmer of the top layer. */
 export function buildShade(order: number): Mesh<PlaneGeometry, MeshBasicMaterial> {
-  const m = new Mesh(new PlaneGeometry(W * 1.1, H * 1.1), new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
+  const m = new Mesh(new PlaneGeometry(W * 1.1, scene3d.view.maxHeight * 1.2), new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthTest: false, depthWrite: false }));
   m.position.set(W / 2, -H / 2, 0);
   m.renderOrder = order;
   m.visible = false;

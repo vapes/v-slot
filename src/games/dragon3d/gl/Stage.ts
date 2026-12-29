@@ -1,6 +1,7 @@
 import { ACESFilmicToneMapping, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { fitCanvas, forced } from '@/engine/headless';
 import { config, scene3d } from '../config';
+import { view } from './view';
 
 const { width: W, height: H } = config.canvas;
 const FRAME_MS = 1000 / 60;
@@ -13,7 +14,8 @@ const MAX_DT = 6;
  *   world (own camera) → main (reels, frame, dragon, fire) → hud → dim → over (windows, win show)
  * The shared camera is calibrated so that the plane z = 0 is exactly the
  * 540×900 game pixels, y pointing down as `-y`: a mesh at (x, -y, 0) sits at
- * game px (x, y); z > 0 comes towards the player.
+ * game px (x, y); z > 0 comes towards the player. Taller screens see more above
+ * and below that box (`view`), nothing in it moves.
  */
 export class Stage {
   readonly renderer: WebGLRenderer;
@@ -40,7 +42,7 @@ export class Stage {
     this.worldCamera = new PerspectiveCamera(scene3d.worldFov, W / H, 1, 900);
     this.quality = Math.min(window.devicePixelRatio || 1, scene3d.maxResolution);
     document.body.appendChild(this.canvas);
-    fitCanvas({ canvas: this.canvas }, W, H);
+    fitCanvas({ canvas: this.canvas }, W, () => view.fit());
     this.resize();
     window.addEventListener('resize', () => this.resize());
   }
@@ -82,8 +84,9 @@ export class Stage {
   }
 
   private resize(): void {
-    const css = Math.min(window.innerWidth / W, window.innerHeight / H);
+    const css = Math.min(window.innerWidth / W, window.innerHeight / view.height);
     const k = Math.min(css * this.quality, scene3d.maxResolution);
-    this.renderer.setSize(Math.round(W * k), Math.round(H * k), false);
+    this.renderer.setSize(Math.round(W * k), Math.round(view.height * k), false);
+    for (const cam of [this.camera, this.worldCamera]) cam.setViewOffset(W, H, 0, -view.top, W, view.height);
   }
 }

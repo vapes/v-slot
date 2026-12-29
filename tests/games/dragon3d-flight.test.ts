@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import raw from '../../src/games/dragon3d/config.json';
-import { flightPose, orbitPose, type Pose } from '../../src/games/dragon3d/creature/flight';
+import { flightPose, orbitPose, outOfSight, type Pose } from '../../src/games/dragon3d/creature/flight';
 import { Timeline } from '../../src/games/dragon3d/gl/Timeline';
 
 describe('Dragon 3D flights', () => {
@@ -61,5 +61,15 @@ describe('Timeline', () => {
     await new Promise(r => setTimeout(r));
     time.update(1);
     await chain;
+  });
+});
+
+describe('tall screens', () => {
+  it('only points above the game box move further up', () => {
+    const path: Pose[] = [[200, 130, -160, 9, 0, 0], [270, -250, 1150, 14, 0, -1]];
+    expect(outOfSight(path, 0)).toEqual(path);
+    const tall = outOfSight(path, 150);
+    expect(tall[0]).toEqual(path[0]);
+    expect(tall[1][1]).toBeLessThan(-250 - 150);
   });
 });

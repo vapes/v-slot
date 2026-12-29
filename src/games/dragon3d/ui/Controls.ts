@@ -2,14 +2,17 @@ import { Group } from 'three';
 import {
   formatMoney, goToLobby, soundSettings, t, type BetControlsState, type GameActions, type Hud, type LoopViewPort, type SpinControl,
 } from '@/engine/headless';
-import { config, uiAnchor, type UiAnchorName } from '../config';
+import { config, scene3d, uiAnchor, type UiAnchorName } from '../config';
 import { Label, Plate, type LabelStyle } from '../gl/Label';
 import type { Taps } from '../gl/Taps';
+import { view } from '../gl/view';
 import { Button3D, type ButtonKind, type IconName } from './Button3D';
 
 const CAPTION: LabelStyle = { size: 13, fill: ['#FFE9A6', '#F2B84B'], shadow: 1.5 };
 const VALUE: LabelStyle = { size: 17, fill: '#FFFFFF', shadow: 2, maxWidth: 145 };
 const ORDER = 40;
+/** Buttons above this line belong to the upper corners. */
+const TOP_ROW = 100;
 
 /** SPIN / STOP: presses are routed by the engine GameInput through hitTest. */
 class SpinButton extends Button3D implements SpinControl {
@@ -19,7 +22,7 @@ class SpinButton extends Button3D implements SpinControl {
     this.show(stop ? 'stop' : 'spin');
     this.active = stop;
   }
-  hitTest(x: number, y: number): boolean { return this.hit(x, y); }
+  hitTest(x: number, y: number): boolean { return this.hit(x, y - view.top); } // the engine counts from the top of the canvas
 }
 
 /** Everything around the reels: painted buttons (icons only, no captions), balance / bet plates. */
@@ -56,6 +59,12 @@ export class Controls implements LoopViewPort {
 
     this.hud = this.buildHud();
     this.group.add(...this.buttons.map(b => b.group));
+    // tall screens: the corner buttons go up to the edge, the big ones down towards the thumb
+    const low = (['info', 'auto', 'turbo', 'buy', 'spin'] as const).map(n => uiAnchor(n).y);
+    const from = Math.min(...low) - 1, places = this.buttons.map(b => b.y);
+    view.onChange(() => this.buttons.forEach((b, i) => {
+      b.moveTo(places[i] + (places[i] < TOP_ROW ? -view.top : places[i] > from ? view.bottom * scene3d.view.buttons : 0));
+    }));
   }
 
   private wire(b: Button3D, taps: Taps, onTap: () => void): Button3D {

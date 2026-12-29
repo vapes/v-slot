@@ -4,9 +4,10 @@ import { gameEvents } from '@/engine/headless';
 import { scene3d } from '../config';
 import { Timeline, clamp01, easeInOut } from '../gl/Timeline';
 import type { Stage } from '../gl/Stage';
+import { view } from '../gl/view';
 import type { DragonDirector } from './DragonDirector';
 import type { FireBreath } from './FireBreath';
-import { flightPose, orbitPose, type Pose } from './flight';
+import { flightPose, orbitPose, outOfSight, type Pose } from './flight';
 
 const V = scene3d.victory;
 /** Fire of the main layer / of the win show (behind its words). */
@@ -56,7 +57,7 @@ export class VictoryFlight {
     this.ticket = this.director.take();
     this.state = 'takeoff';
     this.age = 0;
-    this.start = [this.director.pose, ...(scene3d.flights.takeoff as Pose[])];
+    this.start = [this.director.pose, ...outOfSight(scene3d.flights.takeoff as Pose[], view.top)];
   }
 
   private climb(ms: number): void {

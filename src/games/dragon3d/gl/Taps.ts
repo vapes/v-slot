@@ -1,4 +1,5 @@
 import { config } from '../config';
+import { view } from './view';
 
 export interface TapZone {
   /** Higher layers get the tap first. */
@@ -50,6 +51,6 @@ export class Taps {
   private toGame(e: PointerEvent): [number, number] {
     const r = this.canvas.getBoundingClientRect();
     const k = r.width / config.canvas.width;
-    return [(e.clientX - r.left) / k, (e.clientY - r.top) / k];
+    return [(e.clientX - r.left) / k, (e.clientY - r.top) / k - view.top];
   }
 }
