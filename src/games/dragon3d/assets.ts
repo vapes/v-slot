@@ -8,7 +8,7 @@ export interface DragonModel { scene: Object3D; animations: AnimationClip[] }
 
 const symbols = new Map<string, Texture>();
 /** Painted parts of the original skin (tools/art). */
-const ART = { scene: 'scene.jpg', depth: 'depth.png', frame: 'frame.webp', spin: 'spin.webp', nestBack: 'nest_back.jpg', nestHeap: 'nest_heap.webp', nestRim: 'nest_rim.webp' };
+const ART = { scene: 'scene.jpg', depth: 'depth.png', frame: 'frame.webp', spin: 'spin.webp', nest: 'nest.jpg' };
 /** Painted controls (tools/art/atlas.py). */
 const UI = [
   'base', 'base_on', 'step', 'info', 'auto', 'turbo', 'cart', 'minus', 'plus', 'home', 'sound', 'muted', 'fullscreen', 'windowed',

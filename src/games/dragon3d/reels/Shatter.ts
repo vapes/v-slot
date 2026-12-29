@@ -6,7 +6,7 @@ import type { Tile } from './Tile';
 
 const S = scene3d.shatter;
 const N = scene3d.nest, L = N.loot;
-/** Where the treasures lie in the hoard, shares of the window (measured in nest_heap.webp). */
+/** Where the treasures lie in the hoard, shares of the window (printed by tools/art/nest.py). */
 const SPOTS: Record<string, number[][]> = N.spots;
 const EX = config.canvas.width / 2, EY = -config.canvas.height / 2;
 const CX = config.reelOffsetX + config.reelAreaWidth / 2;
@@ -73,9 +73,9 @@ export class Shatter {
     for (const { tile, p } of this.tiles) {
       const spots = SPOTS[cellSymbol(tile.symbolId)] ?? SPOTS.gold;
       const [u, v] = spots[Math.floor(Math.random() * spots.length)];
-      const k = 1 + N.depth.heap / scene3d.cameraDistance;
+      const k = 1 + N.depth / scene3d.cameraDistance;
       const x = config.reelOffsetX + u * config.reelAreaWidth, y = config.reelOffsetY! + v * config.reelAreaHeight;
-      p.vel.set(EX + (x - EX) * k, EY - (y + EY) * k, 20 - N.depth.heap); // its place in the hoard
+      p.vel.set(EX + (x - EX) * k, EY - (y + EY) * k, 20 - N.depth); // its place in the hoard
       p.spin.set(rnd(L.spin), rnd(L.spin), rnd(L.spin));
       p.size = 0;
     }

@@ -23,7 +23,7 @@ interface Cub { baby: Hatchling; lead: number; mood: Mood; keys: Pose[]; age: nu
 export class SkyChase {
   readonly group = new Group();
   private cubs: Cub[] = [];
-  private pass: Pass = { dir: -1, y: 0, climb: 0, z: 0, deep: 0 };
+  private pass: Pass = { dir: 1, y: 0, climb: 0, z: 0, deep: 0 };
   private speed = 0;
   /** How far the dragon is on its way across, px. */
   private way = 0;
@@ -37,7 +37,7 @@ export class SkyChase {
   constructor(private director: DragonDirector) {}
 
   /**
-   * A hatched baby (number `i` of its brood) starts up and bolts to the left, out of the
+   * A hatched baby (number `i` of its brood) starts up and bolts to the right, out of the
    * picture. It is back with the next pass of the hunt, if there is room for it in the sky.
    */
   flee(baby: Hatchling, i: number, pace: number): void {
@@ -48,7 +48,7 @@ export class SkyChase {
     const lead = Array.from({ length: C.cubs }, (_, n) => C.lead[0] + n * C.lead[1]).find(l => !taken.includes(l));
     this.cubs.push({
       baby, lead: lead ?? 0, mood: lead === undefined ? 'leaves' : 'flees', ms: (E.ms + i * E.stagger) * pace, age: 0,
-      keys: [from, [x + 14, y - E.hop, z, s, -0.6, -0.3], [x - 90, y - E.hop, z + 20, s, -1.4, 0], [E.x, y - E.hop * 2, z, s, -Math.PI / 2, -0.15]],
+      keys: [from, [x - 14, y - E.hop, z, s, 0.6, -0.3], [x + 90, y - E.hop, z + 20, s, 1.4, 0], [E.x, y - E.hop * 2, z, s, Math.PI / 2, -0.15]],
     });
   }
 
@@ -56,7 +56,7 @@ export class SkyChase {
   hunt(): void {
     this.ticket = this.director.take();
     this.hunting = true;
-    this.pass.dir = -1; // the first one runs to the right: they fled to the left
+    this.pass.dir = 1; // the first one runs to the left: they fled to the right
     this.cross();
   }
 

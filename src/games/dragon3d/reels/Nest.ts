@@ -7,27 +7,22 @@ const N = scene3d.nest;
 const { width: CW, height: CH } = config.canvas;
 const X = config.reelOffsetX + config.reelAreaWidth / 2 - 1, Y = config.reelOffsetY! + config.reelAreaHeight / 2 - 1;
 const W = config.reelAreaWidth + 8, H = config.reelAreaHeight + 8;
-const LAYERS = [['nestBack', 'back'], ['nestHeap', 'heap'], ['nestRim', 'rim']] as const;
 /** Just in front of the dark wall behind the reels. */
 const EDGE_Z = -54;
 
-/** The dragon's nest behind the gates (the reels): lair, hoard and near rim at real distances, seen through the burning edge of the hole. */
+/** What the gates (the reels) hide: the painted canyon with the dragon's riches, far behind the burning edge of the hole. */
 export class Nest {
   readonly group = new Group();
-  private layers: { mesh: Mesh; mat: MeshBasicMaterial; x: number; sway: number }[] = [];
+  private picture = new MeshBasicMaterial({ map: artTexture('nest'), toneMapped: false });
   private edge = { uTime: { value: 0 }, uOpen: { value: 0 } };
   private light = 0;
   private goal = N.light.open;
   private flash = 0;
 
   constructor() {
-    LAYERS.forEach(([art, name], i) => {
-      const mat = new MeshBasicMaterial({ map: artTexture(art), transparent: i > 0, depthWrite: i === 0, toneMapped: false });
-      const mesh = at(new Mesh(new PlaneGeometry(W + 16, H + 16), mat), -N.depth[name]);
-      mesh.renderOrder = i - 6;
-      this.layers.push({ mesh, mat, x: mesh.position.x, sway: N.sway[name] });
-      this.group.add(mesh);
-    });
+    const back = at(new Mesh(new PlaneGeometry(W + 16, H + 16), this.picture), -N.depth);
+    back.renderOrder = -6;
+    this.group.add(back);
     const edge = at(new Mesh(new PlaneGeometry(W, H), new ShaderMaterial({
       uniforms: this.edge, transparent: true, depthWrite: false,
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -65,10 +60,7 @@ export class Nest {
     this.light += (this.goal - this.light) * Math.min(1, dt * 0.06);
     const t = this.edge.uTime.value;
     const glow = (this.light * (1 + 0.05 * Math.sin(t * 5.1) * Math.sin(t * 2.3)) + this.flash) * open;
-    for (const { mesh, mat, x, sway } of this.layers) {
-      mat.color.setRGB(glow, glow * 0.98, glow * 0.94);
-      mesh.position.x = x + Math.sin(t * 0.45) * sway;
-    }
+    this.picture.color.setRGB(glow, glow * 0.98, glow * 0.94);
   }
 }
 

@@ -25,9 +25,9 @@ export interface NestShowParts {
 
 /**
  * The base reels are the gates of the Dragon's Nest.
- * In: the dragon spits fire at its hatchlings, they flee to the left out of the
- * picture, it chases them, comes round behind the reels, breaks the gates from
- * there and flies over the player's head; the hunt goes on far away in the sky
+ * In: the dragon spits fire at its hatchlings, they flee to the right out of the
+ * picture, it dives behind the reels and rushes after them to the right,
+ * breaking the gates from behind; the hunt goes on far away in the sky
  * (SkyChase, for all free spins). The nest lies open: "YOU
  * WON N FREE SPINS", then its treasures fly out onto the reels.
  * Out: the dragon comes back, knocks the treasures into the nest again and
