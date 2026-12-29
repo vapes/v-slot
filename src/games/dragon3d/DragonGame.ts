@@ -105,7 +105,7 @@ export class DragonGame {
 
   private buildPipeline(): SpinPipeline {
     const { reels, winBox, controls, wallet } = this;
-    const nest = new NestPlayer({ reels, meter: this.meter, show: this.show, hatch: this.hatch, director: this.director, fire: this.fire });
+    const nest = new NestPlayer({ reels, meter: this.meter, show: this.show, hatch: this.hatch, fire: this.fire });
     const pipeline = buildSpinPipeline({
       cfg: config, slotMath: this.math, reelController: reels, winCelebration: this.celebration, winBox, hud: controls.hud,
       isButtonHeld: () => this.input.buttonHeld,

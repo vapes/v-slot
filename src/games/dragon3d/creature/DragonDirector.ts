@@ -118,12 +118,6 @@ export class DragonDirector {
     }, ms, power, { spread: 0.3 });
   }
 
-  /** Short aimed breath that sets a cell on fire; from the sky it goes over the frame. */
-  burn(reel: number, row: number, ms: number): void {
-    const at = cellCenter(reel, row, 30);
-    this.dragon.breathe(() => at, ms, 0.9, { size: 84, life: 0.5, spread: 0.1, front: at.z + 30 });
-  }
-
   /** Keeps an eye on something (a hatching egg). */
   watch(at: Vector3): void { this.dragon.lookAt(at); }
 

@@ -2,7 +2,6 @@ import {
   formatMoney, gameEvents, type FeatureRound, type SpinResult, type StickyCell, type WinResult,
 } from '@/engine/headless';
 import { config } from './config';
-import type { DragonDirector } from './creature/DragonDirector';
 import { cellCenter } from './creature/DragonDirector';
 import type { FireBreath } from './creature/FireBreath';
 import type { Reels3D } from './reels/Reels3D';
@@ -12,7 +11,7 @@ import type { NestShow } from './NestShow';
 
 const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
-export interface NestStage { reels: Reels3D; meter: NestMeter; show: NestShow; hatch: HatchShow; director: DragonDirector; fire: FireBreath }
+export interface NestStage { reels: Reels3D; meter: NestMeter; show: NestShow; hatch: HatchShow; fire: FireBreath }
 
 /** What the free-spin reels show when they ride in: treasures without a win (reels 1 and 2 share no symbol, no wilds or eggs). */
 export function nestGrid(f: FeatureRound): string[][] {
@@ -28,7 +27,7 @@ export function nestGrid(f: FeatureRound): string[][] {
  * Plays the Dragon's Nest round decided by DragonMath (same script as the
  * engine RespinPlayer): the eggs pulse → hatch, each with its number
  * of free spins (HatchShow) → NestShow.intro (the dragon chases the babies
- * through the gates, the treasures of the nest fly onto the reels) → the dragon burns the first wild(s) into the nest → free spins; every new WILD is set on fire by the dragon and sticks,
+ * through the gates, the treasures of the nest fly onto the reels) → the first wild(s) flare up in the nest → free spins; every new WILD catches fire and sticks,
  * every egg hatches and its number flies into the counter → NestShow.outro (the dragon throws them back, "TOTAL WIN", dawn, base grid).
  */
 export class NestPlayer {
@@ -80,10 +79,9 @@ export class NestPlayer {
     gameEvents.emit('featureEnd', { totalWin: f.totalWin * lineBet });
   }
 
-  /** The dragon sets a cell on fire: a wild that stays, with or without a multiplier. */
+  /** A cell bursts into flames by itself (the dragon is busy with its brood): a wild that stays, with or without a multiplier. */
   private async ignite(c: StickyCell, ms: number): Promise<void> {
-    const { reels, director, fire } = this.s;
-    director.burn(c.reel, c.row, ms);
+    const { reels, fire } = this.s;
     fire.burst(cellCenter(c.reel, c.row, 24), 16, 74, 62);
     reels.addSticky(c);
     await wait(ms);

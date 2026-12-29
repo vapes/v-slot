@@ -162,7 +162,7 @@ export class Dragon {
       b.onHit();
       b.onHit = undefined;
     }
-    if (b && blowing) this.fire.jet(this.muzzle(b.shape.front), this.look, b.power, dt, b.shape);
+    if (b && blowing) this.fire.jet(this.mouth(), this.look, b.power, dt, b.shape);
     this.skin.emissiveIntensity = d.glow * (0.8 + 0.2 * Math.sin(this.time * 2.3)) + this.fire.glow * 0.8;
     this.under.value = d.under.power + this.fire.glow * d.under.breath;
   }
@@ -172,11 +172,6 @@ export class Dragon {
     const t = this.time;
     this.look.x += Math.sin(t * 0.7) * 0.7;
     this.look.y += Math.sin(t * 0.93) * 0.5;
-  }
-
-  private muzzle(front = -Infinity): Vector3 {
-    const m = this.mouth();
-    return m.z < front ? towardsPlayer(m, front - m.z) : m;
   }
 
   /** Where the open mouth is seen (with the lift): the fire starts there. */
