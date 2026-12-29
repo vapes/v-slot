@@ -76,7 +76,7 @@ export class DragonDirector {
   steer(pose: Pose): void { this.dragon.fly(pose); }
 
   /** Fire on the wing. */
-  blow(target: () => Vector3, ms: number, size: number, spread = 0.16): void { this.dragon.breathe(target, ms, 1, { size, spread }); }
+  blow(target: () => Vector3, ms: number, size: number, spread = 0.16, life = scene3d.fire.life): void { this.dragon.breathe(target, ms, 1, { size, spread, life }); }
 
   /** Along the poses. `home`: the last stretch leads to the perch; `sits`: it settles down where the path ends; `burning`: it goes on breathing fire. */
   async follow(path: Pose[], ms: number, time: Timeline, o: { home?: boolean; sits?: boolean; burning?: boolean; ease?: (p: number) => number } = {}): Promise<void> {

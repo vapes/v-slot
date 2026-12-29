@@ -20,24 +20,25 @@ export function flightPose(keys: readonly Pose[], p: number): Pose {
 /** Same direction as `yaw`, at most half a turn away from `ref`: a flight between the two takes the short way. */
 export const nearYaw = (yaw: number, ref: number): number => yaw - Math.round((yaw - ref) / (Math.PI * 2)) * Math.PI * 2;
 
-export interface Sky { x: number; y: number; rx: number; ry: number; wave: number; z: number; rz: number; rise: number; scale: number; eye: number[] }
+export interface Sky { eye: number[]; rise: number; wave: number; margin: number; scale: number }
+/** One flight across the sky: to the right (1) or to the left (−1), `y` and `climb` in screen px, `z` = distance, `deep` = how much of it changes on the way. */
+export interface Pass { dir: number; y: number; climb: number; z: number; deep: number }
 
 /**
- * Wide circle in the sky behind the reels. `x`, `y`, `rx`, `ry` are px on the
- * screen, whatever the distance: `turn` 0 = the near side, flying right, 0.5 = far
- * away in front of the castle, flying left. `above` = game px shown over the box (`rise` = share of it used).
+ * Across the sky behind the reels, `way` screen px from the edge where it came
+ * in (whatever the distance). Starts and ends `margin` px outside of the picture.
+ * `above` = game px shown over the box (`rise` = share of it used).
  */
-export function skyPose(o: Sky, turn: number, above = 0): Pose {
+export function skyPose(o: Sky, pass: Pass, way: number, above = 0): Pose {
   const [ex, ey, ez] = o.eye;
-  const at = (t: number) => {
-    const a = t * Math.PI * 2;
-    const z = o.z + Math.cos(a) * o.rz;
-    const k = 1 - z / ez;
-    const sx = o.x + Math.sin(a) * o.rx, sy = o.y - above * o.rise + Math.cos(a) * o.ry + Math.sin(a * 2) * o.wave;
-    return [ex + (sx - ex) * k, ey + (sy - ey) * k, z];
+  const at = (px: number) => {
+    const k = px / (ex * 2) - 0.5;
+    const z = pass.z + pass.deep * k, far = 1 - z / ez;
+    const sx = ex + pass.dir * (px - o.margin - ex), sy = pass.y - above * o.rise - pass.climb * k + Math.sin(k * 7) * o.wave;
+    return [ex + (sx - ex) * far, ey + (sy - ey) * far, z];
   };
-  const [x, y, z] = at(turn);
-  const [x2, y2, z2] = at(turn + 0.002);
+  const [x, y, z] = at(way);
+  const [x2, y2, z2] = at(way + 2);
   const [dx, dy, dz] = [x2 - x, y2 - y, z2 - z];
   return [x, y, z, o.scale, Math.atan2(dx, dz), Math.atan2(dy, Math.hypot(dx, dz)) * 0.7];
 }

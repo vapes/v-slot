@@ -25,10 +25,10 @@ export interface NestShowParts {
 
 /**
  * The base reels are the gates of the Dragon's Nest.
- * In: the dragon spits fire at its hatchlings, they flee over the frame behind
- * the reels, it dives after them, and the hunt breaks the gates from behind and
- * goes on over the player's head, then far away in the sky (SkyChase, for all
- * free spins). The nest lies open: "YOU
+ * In: the dragon spits fire at its hatchlings, they flee to the left out of the
+ * picture, it chases them, comes round behind the reels, breaks the gates from
+ * there and flies over the player's head; the hunt goes on far away in the sky
+ * (SkyChase, for all free spins). The nest lies open: "YOU
  * WON N FREE SPINS", then its treasures fly out onto the reels.
  * Out: the dragon comes back, knocks the treasures into the nest again and
  * sits down on its gold; "TOTAL WIN"; dawn, the gates close and it climbs
@@ -46,7 +46,8 @@ export class NestShow {
     const k = this.pace(fast);
     const [scare, hide, burst] = [S.scareMs * k, S.hideMs * k, S.burstMs * k];
     world.setNight(true);
-    this.escape(brood, k);
+    brood.babies.forEach((b, i) => sky.flee(b, i, k));
+    brood.flee(S.scareMs * 1.6 * k);
     const last = new Vector3();
     director.blow(() => brood.babies[0].whereIs(last), scare + hide * 0.4, 100);
     await this.time.run(scare);
@@ -63,20 +64,6 @@ export class NestShow {
       { kind: 'huge', text: String(spins), y: 14 }, { kind: 'title', text: word, y: 132 },
     ], config.featureTiming.introMs * k, line => fire.burst(new Vector3(CENTER.x, CENTER.y + [152, 92, -14, -132][line], 60), line === 2 ? 34 : 10, 110, line === 2 ? 190 : 150))]);
     await this.rob(grid, k);
-  }
-
-  /** The babies: startled to the right, over the frame and down behind the reels, then out through the gates just ahead of the dragon and over the player's head. */
-  private escape(brood: Brood, k: number): void {
-    const n = brood.babies.length;
-    const [away, out] = [scene3d.flights.cubsHide, scene3d.flights.cubsOut] as Pose[][];
-    brood.babies.forEach((b, i) => {
-      const from = b.pose;
-      const [x, y, z, s] = from;
-      const off = (i - (n - 1) / 2) * S.cubsApart;
-      const beside = (keys: Pose[]) => keys.map(([kx, ky, kz, ks, ...turn]) => [kx + off, ky + (i % 2) * 40, kz, ks * s, ...turn] as Pose);
-      this.p.sky.join(b, [from, [x + 40, y - 46, z + 20, s, 1.3, -0.2], ...beside(away), ...beside(outOfSight(out, view.top))], S.cubsMs * k, 'out');
-    });
-    brood.flee(S.scareMs * 1.6 * k);
   }
 
   /** The treasures fly out of the hoard onto the reels. */

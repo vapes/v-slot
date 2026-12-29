@@ -47,15 +47,11 @@ export class HatchShow {
     };
   }
 
-  /** Eggs on the free-spin reels: hatch, every number flies into the spin counter (`fly`), the babies up into the sky to the others. */
+  /** Eggs on the free-spin reels: hatch, every number flies into the spin counter (`fly`), the babies flee to the left. */
   async playInNest(found: { reel: number; row: number; spins: number }[], fast: boolean, fly: (from: Vector3) => Promise<void>): Promise<void> {
     const k = fast ? H.fast : 1;
     const eggs = await this.hatchAll(found.map(e => [e.reel, e.row]), found.map(e => e.spins), k);
-    for (const { baby } of eggs) {
-      const from = baby.pose;
-      const [x, , z, s] = from;
-      this.p.sky.join(baby, [from, [x + 20, 330, z, s, 1.2, -0.5], [x * 0.7 + 100, 120, 120, s, 2.2, -0.5]], H.escape.ms * k);
-    }
+    eggs.forEach(({ baby }, i) => this.p.sky.flee(baby, i, k));
     await Promise.all([
       ...eggs.map(e => fly(e.label.position.clone().setZ(e.at.z))),
       this.time.run(500 * k, p => eggs.forEach((e) => { e.baby.fade(p); e.label.alpha = 1 - p; })),

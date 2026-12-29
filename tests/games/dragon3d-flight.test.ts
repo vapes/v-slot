@@ -53,20 +53,29 @@ describe('Dragon 3D sky chase', () => {
   const [ex, ey, ez] = o.eye;
   const onScreen = ([x, y, z]: Pose) => [ex + (x - ex) * ez / (ez - z), ey + (y - ey) * ez / (ez - z)];
 
-  it('stays on the screen above the reels, all the way round', () => {
-    for (let turn = 0; turn < 1; turn += 0.05) {
-      const [x, y] = onScreen(skyPose(o, turn));
-      expect(x).toBeGreaterThan(0);
-      expect(x).toBeLessThan(raw.canvas.width);
-      expect(y).toBeGreaterThan(0);
-      expect(y).toBeLessThan(raw.reelOffsetY);
+  const across = raw.canvas.width + 2 * o.margin;
+  const pass = (dir: number, i: 0 | 1) => ({ dir, y: o.y[i], climb: o.climb[i], z: o.z[i], deep: o.deep[i] });
+  const passes = [pass(1, 0), pass(1, 1), pass(-1, 0), pass(-1, 1)];
+
+  it('flies from one edge of the screen to the other, above the reels', () => {
+    for (const p of passes) {
+      const ends = [onScreen(skyPose(o, p, 0))[0], onScreen(skyPose(o, p, across))[0]];
+      if (p.dir < 0) ends.reverse();
+      expect(ends[0]).toBeCloseTo(-o.margin);
+      expect(ends[1]).toBeCloseTo(raw.canvas.width + o.margin);
+      for (let way = 0; way <= across; way += 20) {
+        const [, y] = onScreen(skyPose(o, p, way));
+        expect(y).toBeGreaterThan(30);
+        expect(y).toBeLessThan(raw.reelOffsetY);
+      }
     }
   });
 
-  it('flies right on the near side and left on the far side, higher on tall screens', () => {
-    expect(Math.sin(skyPose(o, 0)[4])).toBeCloseTo(1, 1);
-    expect(Math.sin(skyPose(o, 0.5)[4])).toBeCloseTo(-1, 1);
-    expect(skyPose(o, 0.3, 100)[1]).toBeLessThan(skyPose(o, 0.3)[1]);
+  it('looks where it flies, higher on tall screens', () => {
+    for (const p of passes) {
+      expect(Math.sign(Math.sin(skyPose(o, p, across / 2)[4]))).toBe(p.dir);
+      expect(skyPose(o, p, 300, 100)[1]).toBeLessThan(skyPose(o, p, 300)[1]);
+    }
   });
 
   it('turns the short way', () => {
