@@ -34,9 +34,9 @@ export class LineInfo3D implements LineInfoPort {
 const WORD: LabelStyle = {
   size: 88, font: FONT_TITLE, fill: ['#FFF8D0', '#FFD34A', '#FF8A00', '#C2410C'], stroke: '#3A0A00', strokeWidth: 10, shadow: 8, maxWidth: config.canvas.width - 30,
 };
-const ENTER = 24, HOLD = 130, EXIT = 15;
+const ENTER = 24, HOLD = 50, EXIT = 15;
 
-/** Turbo / quick BIG+ banner: two words fly in from the depth, meet over the reels, let the dragon circle around them and shoot past the player. */
+/** Turbo / quick BIG+ banner: two words fly in from the depth, meet over the reels and shoot past the player. */
 export class Celebration3D implements CelebrationPort {
   readonly group = new Group();
   private words = new Map<WinCategory, Label>();
@@ -52,12 +52,8 @@ export class Celebration3D implements CelebrationPort {
       this.group.add(l);
     }
     this.group.add(this.win);
-    for (const l of [...this.words.values(), this.win]) l.material.depthTest = true; // the dragon may be in front
     this.group.visible = false;
   }
-
-  /** The flying words are up (the static turbo banner is too short for a flight). */
-  get onStage(): boolean { return !!this.current && this.staticMs === null && this.age < ENTER + HOLD; }
 
   playStatic(category: WinCategory, ms: number): void { this.begin(category, ms); }
   play(category: WinCategory): void { this.begin(category, null); }

@@ -1,7 +1,7 @@
-import { Group, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
+import { BufferAttribute, Group, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
 import { formatMoney, gameEvents, planWinTicks, t, WIN_TIERS, type TickSegment, type WinBoxPort } from '@/engine/headless';
 import { config, scene3d, uiAnchor } from '../config';
-import { CanvasPlane, FONT_TITLE, Label, Plate } from '../gl/Label';
+import { FONT_TITLE, Label, Plate } from '../gl/Label';
 import type { Taps } from '../gl/Taps';
 import { Coins } from './Coins';
 import { ORDER } from './order';
@@ -24,6 +24,24 @@ export function buildShade(order: number): Mesh<PlaneGeometry, MeshBasicMaterial
   return m;
 }
 
+/** The shade fades out from `y` (game px) upwards within `px`. */
+function clearAbove(shade: Mesh<PlaneGeometry, MeshBasicMaterial>, y: number, px: number): void {
+  const half = shade.geometry.parameters.height / 2, top = -H / 2 + half; // world y of the upper edge
+  const g = new PlaneGeometry(shade.geometry.parameters.width, half * 2, 1, 3);
+  const rows = [top, px - y, -y, top - half * 2];
+  const { position } = g.attributes;
+  const color = new Float32Array(position.count * 4);
+  for (let i = 0; i < position.count; i++) {
+    const row = Math.floor(i / 2);
+    position.setY(i, rows[row] + H / 2);
+    color.set([1, 1, 1, row < 2 ? 0 : 1], i * 4);
+  }
+  g.setAttribute('color', new BufferAttribute(color, 4));
+  shade.geometry.dispose();
+  shade.geometry = g;
+  shade.material.vertexColors = true;
+}
+
 /**
  * Status line + win amount (same rules as the engine WinBox): small wins count
  * up in place; BIG+ wins ride onto the reels and count tier by tier
@@ -31,8 +49,7 @@ export function buildShade(order: number): Mesh<PlaneGeometry, MeshBasicMaterial
  */
 export class WinBox3D implements WinBoxPort {
   readonly group = new Group();
-  /** Goes to its own layer, under the dragon that circles around the words. */
-  readonly shade = buildShade(ORDER.shade);
+  private shade = buildShade(ORDER.shade);
   private coins = new Coins(ORDER.coins);
   private box = new Group();
   private title = new Group();
@@ -70,15 +87,12 @@ export class WinBox3D implements WinBoxPort {
     this.box.add(new Plate(ORDER.box).size(w, h), this.status, this.caption, this.amount);
     const win = new Label({ size: 42, font: FONT_TITLE, fill: ['#FFFFFF', '#FFE08A'], stroke: '#3A0A00', strokeWidth: 7, shadow: 5 }, ORDER.title, t('celebration.win')).at(0, 62);
     this.title.add(...this.tiers, win);
+    clearAbove(this.shade, config.reelOffsetY!, scene3d.victory.clear); // the dragon and its fire stay bright
     this.title.position.set(this.stage.x, -(this.stage.y - (h * S.bigScale) / 2 - 104), 0);
-    this.group.add(this.coins.mesh, this.title, this.box);
-    for (const o of [this.box, this.title]) o.traverse((p) => { if (p instanceof CanvasPlane) p.material.depthTest = true; });
+    this.group.add(this.shade, this.coins.mesh, this.title, this.box);
     taps.add({ layer: 50, hit: () => this.away > 0, onTap: () => { this.skip(); } });
     this.pose();
   }
-
-  /** A BIG+ win is out on the reels. */
-  get onStage(): boolean { return this.awayGoal > 0; }
 
   setStatus(text: string): void {
     this.finish();

@@ -17,22 +17,6 @@ export function flightPose(keys: readonly Pose[], p: number): Pose {
   }) as Pose;
 }
 
-export interface Orbit { x: number; y: number; rx: number; ry: number; rz: number; scale: number; above: number; bank: number }
-
-/**
- * Tilted circle around a text: the far side runs high behind it, the near side
- * low in front of it. `turn` 0 = farthest point, 0.25 = right, 0.5 = nearest;
- * `high` 0..1 lifts it off the screen. The dragon looks where it flies and banks into the turn.
- */
-export function orbitPose(o: Orbit, turn: number, high = 0): Pose {
-  const a = turn * Math.PI * 2;
-  const [dx, dy, dz] = [Math.cos(a) * o.rx, Math.sin(a) * o.ry, Math.sin(a) * o.rz]; // velocity, y down
-  return [
-    o.x + Math.sin(a) * o.rx, o.y - Math.cos(a) * o.ry - high * o.above, -Math.cos(a) * o.rz, o.scale,
-    Math.atan2(dx, dz), Math.atan2(dy, Math.hypot(dx, dz)), o.bank,
-  ];
-}
-
 /** Same direction as `yaw`, at most half a turn away from `ref`: a flight between the two takes the short way. */
 export const nearYaw = (yaw: number, ref: number): number => yaw - Math.round((yaw - ref) / (Math.PI * 2)) * Math.PI * 2;
 

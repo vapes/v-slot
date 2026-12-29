@@ -11,7 +11,7 @@ const MAX_DT = 6;
 /**
  * three.js renderer of the game. Every layer is drawn over the previous one
  * with a fresh depth buffer:
- *   world (own camera) → main (reels, frame, dragon, fire) → hud → dim → over (windows, win show)
+ *   world (own camera) → main (reels, frame, dragon, fire) → hud → over (windows, win show)
  * The shared camera is calibrated so that the plane z = 0 is exactly the
  * 540×900 game pixels, y pointing down as `-y`: a mesh at (x, -y, 0) sits at
  * game px (x, y); z > 0 comes towards the player. Taller screens see more above
@@ -24,8 +24,6 @@ export class Stage {
   readonly world = new Scene();
   readonly main = new Scene();
   readonly hud = new Scene();
-  /** Dims the game under a win show (the dragon of the show is drawn over it). */
-  readonly dim = new Scene();
   readonly over = new Scene();
   private quality: number;
   private slow = 0;
@@ -66,8 +64,8 @@ export class Stage {
     const r = this.renderer;
     r.clear();
     r.render(this.world, this.worldCamera);
-    for (const layer of [this.main, this.hud, this.dim, this.over]) {
-      if (layer !== this.main && layer !== this.hud && !layer.children.some(c => c.visible)) continue;
+    for (const layer of [this.main, this.hud, this.over]) {
+      if (layer === this.over && !layer.children.some(c => c.visible)) continue;
       r.clearDepth();
       r.render(layer, this.camera);
     }

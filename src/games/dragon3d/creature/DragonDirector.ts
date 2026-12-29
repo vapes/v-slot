@@ -1,10 +1,9 @@
 import { type Group, Vector3 } from 'three';
 import { config, scene3d } from '../config';
 import { gameEvents } from '@/engine/headless';
-import { easeInOut, type Timeline } from '../gl/Timeline';
-import { view } from '../gl/view';
+import type { Timeline } from '../gl/Timeline';
 import type { Dragon } from './Dragon';
-import { flightPose, nearYaw, outOfSight, type Pose } from './flight';
+import { flightPose, nearYaw, type Pose } from './flight';
 import type { FireBreath } from './FireBreath';
 
 const { reelOffsetX: RX, reelWidth: RW, cellHeight: CH, reelAreaWidth: AW, reelAreaHeight: AH } = config;
@@ -18,7 +17,7 @@ const between = ([a, b]: number[]) => a + Math.random() * (b - a);
 /**
  * What the dragon does and when. Listens to gameEvents only (Hard Rule 10):
  * watches the spin, spits fire on a teasing reel (the flights into and out of the nest
- * are NestShow's), leaves the BIG+ shows to VictoryFlight, and lives its own life while idle.
+ * are NestShow's), breathes fire from its perch while a BIG+ win counts up, and lives its own life while idle.
  */
 export class DragonDirector {
   private idleIn = scene3d.idle.firstMs;
@@ -27,6 +26,7 @@ export class DragonDirector {
   private spinning = false;
   private fast = false;
   private feature = false;
+  private celebrating = false;
   private time = 0;
 
   /** The fire has reached the teasing reel (it starts to burn only now). */
@@ -39,6 +39,7 @@ export class DragonDirector {
     const on = gameEvents.on.bind(gameEvents);
     on('spinStart', ({ turbo, quick }) => {
       this.spinning = true;
+      this.celebrating = false;
       this.fast = turbo || quick;
       dragon.lookAt(new Vector3(RX + AW / 2, -(RY + AH * 0.6), 160));
       this.rest();
@@ -57,16 +58,15 @@ export class DragonDirector {
       if (category && this.fast) this.sweep(900, 1);
       this.rest();
     });
+    on('winTier', () => this.celebrate());
+    on('winCountEnd', () => { this.celebrating = false; dragon.stopBreath(); this.rest(); });
     on('featureStart', () => { this.feature = true; dragon.stopBreath(); dragon.play('roar'); }); // NestShow takes over
     on('featureEnd', () => { this.feature = false; this.rest(); });
   }
 
   // ── who steers: a new flight takes the dragon over from the running one ──
   private flight = 0;
-  get current(): number { return this.flight; }
   get pose(): Pose { return this.dragon.at; }
-  /** The nest has the dragon. */
-  get busy(): boolean { return this.feature; }
   holds(ticket: number): boolean { return this.flight === ticket; }
   take(burning = false): number {
     if (!burning) this.dragon.stopBreath();
@@ -77,12 +77,6 @@ export class DragonDirector {
 
   /** Fire on the wing. */
   blow(target: () => Vector3, ms: number, size: number, spread = 0.16): void { this.dragon.breathe(target, ms, 1, { size, spread }); }
-
-  /** A scripted flight (config.json → scene3d.flights); `return` ends on the perch. */
-  fly(name: keyof typeof scene3d.flights, ms: number, time: Timeline): Promise<void> {
-    const path = outOfSight(scene3d.flights[name] as Pose[], view.top);
-    return this.follow(name === 'return' ? path : [this.pose, ...path], ms, time, { home: name === 'return', ease: easeInOut });
-  }
 
   /** Along the poses. `home`: the last stretch leads to the perch; `sits`: it settles down where the path ends; `burning`: it goes on breathing fire. */
   async follow(path: Pose[], ms: number, time: Timeline, o: { home?: boolean; sits?: boolean; burning?: boolean; ease?: (p: number) => number } = {}): Promise<void> {
@@ -102,6 +96,18 @@ export class DragonDirector {
   }
 
   get breathing(): boolean { return this.dragon.breathing; }
+
+  /** A BIG+ win counts up: one long flame over the words, swinging from side to side, until the amount is reached (`winCountEnd`). */
+  private celebrate(): void {
+    if (this.celebrating || this.feature) return;
+    this.celebrating = true;
+    const { target: [x, y, z], swing: [sx, sy], beat, size, spread } = scene3d.victory;
+    const from = this.time;
+    this.dragon.breathe(() => {
+      const a = (this.time - from) * beat;
+      return new Vector3(x + Math.sin(a) * sx, -(y + Math.sin(a * 2) * sy), z);
+    }, Infinity, 1, { size, spread });
+  }
 
   /** Fire runs over the reels from side to side. */
   sweep(ms: number, power: number): void {
