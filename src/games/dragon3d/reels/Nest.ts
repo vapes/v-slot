@@ -44,7 +44,7 @@ export class Nest {
     this.group.visible = false;
   }
 
-  /** How bright the hoard shines: wide open / behind the words / behind the free-spin reels. */
+  /** How bright the hoard shines: wide open / behind the words. */
   set mood(m: keyof typeof N.light) { this.goal = N.light[m]; }
 
   /** The gates have just burst. */

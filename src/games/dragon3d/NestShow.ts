@@ -77,8 +77,7 @@ export class NestShow {
     this.shatter.loot(reels.field, ms, at => fire.burst(at.clone().setZ(24), 3, 34, 46));
     await this.time.run(ms, (p) => { if (p > 0.5) frame.separators = true; });
     this.shatter.reset();
-    reels.solid = N.glass;
-    frame.nest.mood = 'play';
+    frame.mend(); // the free spins run on the same dark stone as the base game
   }
 
   async outro(total: number, baseGrid: string[][], fast: boolean): Promise<void> {
@@ -102,7 +101,6 @@ export class NestShow {
     world.setNight(false);
     // the gates come down
     this.shatter.reset();
-    reels.solid = 1;
     reels.clearWins(); // lights on again after the hatching
     frame.mend();
     reels.enter(baseGrid, -1, S.enterMs * k);

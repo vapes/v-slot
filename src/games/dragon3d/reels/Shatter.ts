@@ -157,7 +157,7 @@ export class Shatter {
     p.rot.set(p.spin.x * (1 - k) * 3, p.spin.y * (1 - k) * 3, p.spin.z * (1 - k) * 2);
     p.size = t <= 0 && out ? 0 : L.small + (1 - L.small) * k;
     if (!out && t >= 1) p.size = 0;
-    tile.solid = out ? clamp01((t - 0.8) / 0.2) * N.glass : N.glass * clamp01(1 - t * 5);
+    tile.solid = out ? clamp01((t - 0.8) / 0.2) : clamp01(1 - t * 5);
     if (!out || t < 0.9 || this.landed.has(tile)) return;
     this.landed.add(tile);
     this.onLand(p.home);

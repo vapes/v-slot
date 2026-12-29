@@ -119,9 +119,6 @@ export class Reels3D implements ReelsPort {
   /** Every tile on the field, sticky wilds included. */
   get field(): Tile[] { return [...this.reels.flatMap(r => r.visible), ...this.sticky.map(s => s.tile)]; }
 
-  /** The gates are solid stone, the free-spin cells let the nest shine through (Tile.solid). */
-  set solid(v: number) { this.reels.forEach((r) => { r.solid = v; }); }
-
   /** Sticky wilds lose their flames (the tiles themselves are about to fly). */
   douse(): void { this.sticky.forEach((s) => { s.flame.on = false; }); }
 

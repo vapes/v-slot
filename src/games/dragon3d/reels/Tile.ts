@@ -99,7 +99,7 @@ export class Tile extends Object3D {
   /** 1 = lit, less = dimmed loser / spin blur. */
   set light(v: number) { this.bright = v; }
 
-  /** The stone cell: 1 = solid (the gates), less = the nest shines through, 0 = only the symbol. */
+  /** The stone cell: 1 = solid, less = the nest shines through (while the treasures fly), 0 = only the symbol. */
   set solid(v: number) {
     this.stone.transparent = v < 1;
     this.stone.opacity = v;
