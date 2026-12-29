@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import raw from '../../src/games/dragon3d/config.json';
-import { flightPose, orbitPose, outOfSight, type Pose } from '../../src/games/dragon3d/creature/flight';
+import { flightPose, nearYaw, orbitPose, outOfSight, skyPose, type Pose } from '../../src/games/dragon3d/creature/flight';
 import { Timeline } from '../../src/games/dragon3d/gl/Timeline';
 
 describe('Dragon 3D flights', () => {
@@ -71,5 +71,33 @@ describe('tall screens', () => {
     const tall = outOfSight(path, 150);
     expect(tall[0]).toEqual(path[0]);
     expect(tall[1][1]).toBeLessThan(-250 - 150);
+  });
+});
+
+describe('Dragon 3D sky chase', () => {
+  const o = raw.scene3d.sky;
+  const [ex, ey, ez] = o.eye;
+  const onScreen = ([x, y, z]: Pose) => [ex + (x - ex) * ez / (ez - z), ey + (y - ey) * ez / (ez - z)];
+
+  it('stays on the screen above the reels, all the way round', () => {
+    for (let turn = 0; turn < 1; turn += 0.05) {
+      const [x, y] = onScreen(skyPose(o, turn));
+      expect(x).toBeGreaterThan(0);
+      expect(x).toBeLessThan(raw.canvas.width);
+      expect(y).toBeGreaterThan(0);
+      expect(y).toBeLessThan(raw.reelOffsetY);
+    }
+  });
+
+  it('flies right on the near side and left on the far side, higher on tall screens', () => {
+    expect(Math.sin(skyPose(o, 0)[4])).toBeCloseTo(1, 1);
+    expect(Math.sin(skyPose(o, 0.5)[4])).toBeCloseTo(-1, 1);
+    expect(skyPose(o, 0.3, 100)[1]).toBeLessThan(skyPose(o, 0.3)[1]);
+  });
+
+  it('turns the short way', () => {
+    expect(nearYaw(-3, 3)).toBeCloseTo(Math.PI * 2 - 3);
+    expect(nearYaw(1, 0.5)).toBe(1);
+    for (const ref of [-9, -2, 0, 4, 12]) expect(Math.abs(nearYaw(1.3, ref) - ref)).toBeLessThanOrEqual(Math.PI + 1e-9);
   });
 });

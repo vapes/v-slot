@@ -6,7 +6,7 @@ import { scene3d } from '../config';
 import { NOISE } from '../gl/noise';
 
 /** How a jet looks: density, thickness and flight time. */
-export interface JetShape { rate: number; size: number; life: number; spread: number }
+export interface JetShape { rate: number; size: number; life: number; spread: number; /** Starts at least this close to the player, on the line of sight of the mouth: over the frame instead of behind it. */ front?: number }
 
 /**
  * Fire particles, simulated on the GPU: the CPU only writes a particle once,

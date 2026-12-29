@@ -32,3 +32,28 @@ export function orbitPose(o: Orbit, turn: number, high = 0): Pose {
     Math.atan2(dx, dz), Math.atan2(dy, Math.hypot(dx, dz)), o.bank,
   ];
 }
+
+/** Same direction as `yaw`, at most half a turn away from `ref`: a flight between the two takes the short way. */
+export const nearYaw = (yaw: number, ref: number): number => yaw - Math.round((yaw - ref) / (Math.PI * 2)) * Math.PI * 2;
+
+export interface Sky { x: number; y: number; rx: number; ry: number; wave: number; z: number; rz: number; rise: number; scale: number; eye: number[] }
+
+/**
+ * Wide circle in the sky behind the reels. `x`, `y`, `rx`, `ry` are px on the
+ * screen, whatever the distance: `turn` 0 = the near side, flying right, 0.5 = far
+ * away in front of the castle, flying left. `above` = game px shown over the box (`rise` = share of it used).
+ */
+export function skyPose(o: Sky, turn: number, above = 0): Pose {
+  const [ex, ey, ez] = o.eye;
+  const at = (t: number) => {
+    const a = t * Math.PI * 2;
+    const z = o.z + Math.cos(a) * o.rz;
+    const k = 1 - z / ez;
+    const sx = o.x + Math.sin(a) * o.rx, sy = o.y - above * o.rise + Math.cos(a) * o.ry + Math.sin(a * 2) * o.wave;
+    return [ex + (sx - ex) * k, ey + (sy - ey) * k, z];
+  };
+  const [x, y, z] = at(turn);
+  const [x2, y2, z2] = at(turn + 0.002);
+  const [dx, dy, dz] = [x2 - x, y2 - y, z2 - z];
+  return [x, y, z, o.scale, Math.atan2(dx, dz), Math.atan2(dy, Math.hypot(dx, dz)) * 0.7];
+}

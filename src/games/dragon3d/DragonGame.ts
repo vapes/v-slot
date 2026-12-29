@@ -4,13 +4,14 @@ import {
   type SpinPipeline,
 } from '@/engine/headless';
 import { config, MATH } from './config';
-import { dragonModel } from './assets';
+import { artTexture, dragonModel } from './assets';
 import { DragonMath } from './math/DragonMath';
 import { buildEnvironment } from './gl/materials';
 import type { Stage } from './gl/Stage';
 import { Taps } from './gl/Taps';
 import { World } from './world/World';
 import { Dragon } from './creature/Dragon';
+import { SkyChase } from './creature/SkyChase';
 import { VictoryFlight } from './creature/VictoryFlight';
 import { DragonDirector } from './creature/DragonDirector';
 import { FireBreath } from './creature/FireBreath';
@@ -56,6 +57,7 @@ export class DragonGame {
   private text: FieldText;
   private show: NestShow;
   private hatch: HatchShow;
+  private sky: SkyChase;
   private breath: BreathShow;
   private buyDialog: BuyDialog;
   private paytable: HtmlPaytable;
@@ -69,13 +71,14 @@ export class DragonGame {
     this.world = new World(stage);
     this.director = new DragonDirector(new Dragon(dragonModel(), this.fire), this.fire);
     this.director.onTeaseHit = reel => this.reels.ignite(reel);
+    this.sky = new SkyChase(this.director);
     this.victory = new VictoryFlight(this.director, this.fire, stage);
     this.winBox = new WinBox3D(this.taps);
     this.text = new FieldText(this.taps);
     this.show = new NestShow({
-      reels: this.reels, frame: this.frame, world: this.world, director: this.director, fire: this.fire, text: this.text, field: this.field,
+      reels: this.reels, frame: this.frame, world: this.world, director: this.director, fire: this.fire, text: this.text, field: this.field, sky: this.sky,
     });
-    this.hatch = new HatchShow({ reels: this.reels, director: this.director, fire: this.fire });
+    this.hatch = new HatchShow({ reels: this.reels, sky: this.sky, director: this.director, fire: this.fire });
     this.breath = new BreathShow({ reels: this.reels, director: this.director, fire: this.fire, winBox: this.winBox });
     this.buyDialog = new BuyDialog(this.taps);
     this.paytable = new HtmlPaytable(config, stage.canvas);
@@ -153,7 +156,7 @@ export class DragonGame {
       ...light(0xffe2c0, 1.9, 60, 40, 900), // key: warm, from the player's left shoulder
       ...light(0x7f9dff, 2.2, 620, -500, -350), // rim: the moon behind the dragon
       ...light(0xff5a18, 1.5, 270, 1500, 200), // bounce: lava below
-      this.fire.light, this.field, this.show.shatter.splinters, this.director.body, this.heatBar.group, this.meter.group, this.hatch.group, this.fire.mesh, this.world.embers,
+      this.fire.light, this.field, this.show.shatter.splinters, this.director.body, this.heatBar.group, this.meter.group, this.hatch.group, this.sky.group, this.fire.mesh, this.world.embers,
     );
     hud.add(new AmbientLight(0xffffff, 0.5), ...light(0xfff0d8, 2.4, 100, 200, 900), this.controls.group);
     dim.add(this.winBox.shade);
@@ -167,9 +170,11 @@ export class DragonGame {
     const { controls, winBox } = this;
     const parts = [this.reels, controls, winBox, this.text, this.frame, this.heatBar, this.meter, this.celebration];
     this.victory.warmUp();
+    for (const art of ['nestBack', 'nestHeap', 'nestRim'] as const) this.stage.renderer.initTexture(artTexture(art)); // no hitch when the gates burst
     this.stage.start((dt) => {
       this.fire.update(dt);
       this.victory.update(dt, winBox.onStage || this.celebration.onStage);
+      this.sky.update(dt);
       this.director.update(dt);
       this.show.update(dt);
       this.hatch.update(dt);

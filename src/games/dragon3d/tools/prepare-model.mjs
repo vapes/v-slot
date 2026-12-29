@@ -44,7 +44,7 @@ sculptedHead(doc, mesh, PARTS);
 fourLegs(doc, mesh);
 fiveFingers(doc, mesh);
 sculptedPaws(doc, mesh, PARTS);
-sculptedWings(doc, mesh, PARTS, moveSails(mesh));
+sculptedWings(doc, mesh, PARTS, moveSails(mesh, doc.getRoot().listSkins()[0].listJoints().map(j => j.getName())));
 for (const v of mesh.verts) v.uv = [v.uv[0], (v.uv[1] * SIZE.w) / SIZE.h]; // the atlas grew downwards
 writeMesh(doc, mesh);
 

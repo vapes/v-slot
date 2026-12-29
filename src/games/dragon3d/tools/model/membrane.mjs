@@ -60,12 +60,13 @@ export function membrane(x, y) {
   return { c: c.map(v => clamp(v * 0.62)), fire: c.map((v, i) => v * lit * (1 - vein * 0.7) * [0.5, 0.42, 0.2][i]), rough: 0.58 - 0.12 * vein };
 }
 
-/** Wing triangles move to the new piece of the atlas; returns their vertices. */
-export function moveSails({ verts, tris }) {
+/** Wing triangles move to the new piece of the atlas; returns their vertices. The shins lie in the same piece of the old one (`names` = bones): they stay. */
+export function moveSails({ verts, tris }, names) {
+  const onLeg = (v) => /^(waist|leg|foot)/.test(names[v.j[v.w.indexOf(Math.max(...v.w))]]);
   const [x0, y0, w, h] = WING_FROM, [X0, Y0, W, H] = WING_AT;
   const inside = ({ uv: [u, v] }) => u * 1024 > x0 && u * 1024 < x0 + w && v * 1024 > y0 && v * 1024 < y0 + h;
   const seen = new Set();
-  for (const t of tris) if (t.every(i => inside(verts[i]))) t.forEach(i => seen.add(i));
+  for (const t of tris) if (t.every(i => inside(verts[i])) && !t.some(i => onLeg(verts[i]))) t.forEach(i => seen.add(i));
   for (const i of seen) verts[i].uv = [(X0 + ((verts[i].uv[0] * 1024 - x0) / w) * W) / 1024, (Y0 + ((verts[i].uv[1] * 1024 - y0) / h) * H) / 1024];
   return seen;
 }

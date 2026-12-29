@@ -3,17 +3,17 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { artTexture } from '../assets';
 import { config, scene3d, SKIN_SCALE } from '../config';
 import { gold, paintedGold } from '../gl/materials';
-import { Portal } from './Portal';
+import { Nest } from './Nest';
 
 const X = config.reelOffsetX, Y = config.reelOffsetY!, W = config.reelAreaWidth - config.symbol.gap, H = config.reelAreaHeight - config.symbol.gap;
 const { z: Z, y: TOP, light } = scene3d.frame;
 /** The dark wall behind the reels. */
 const WELL_Z = -58;
 
-/** The painted dragon frame as relief (it catches the light of the fire) over its own shadow, drum separators and the dark well behind the reels, or the hole the dragon leaves in it. */
+/** The painted dragon frame as relief (it catches the light of the fire) over its own shadow, drum separators and the dark well behind the reels, or the nest once the gates are broken. */
 export class ReelFrame {
   readonly group = new Group();
-  private portal = new Portal();
+  readonly nest = new Nest();
   private wall: Mesh[];
   private hole = 0;
   private holeGoal = 0;
@@ -21,32 +21,25 @@ export class ReelFrame {
   constructor() {
     const { back, bars } = buildFrame(this.group);
     this.wall = [back, bars];
-    this.group.add(this.portal.mesh);
+    this.group.add(this.nest.group);
   }
 
-  /** The wall and the drum separators are smashed: the lair burns behind. */
+  /** The gates burst: wall and drum separators are gone, the nest lies open. */
   smash(): void {
+    if (!this.hole) this.nest.blaze();
     this.hole = this.holeGoal = 1;
-    this.portal.depth = scene3d.portal.depth;
-    this.portal.flash();
   }
 
-  /** The dragon is out of the hole: from now on it flies behind the wall, never seen through it. */
-  seal(): void { this.portal.depth = -WELL_Z; }
-
-  /** The fire in the hole dies down; then the wall is back. */
+  /** The nest goes dark; then the wall is back. */
   mend(): void { this.holeGoal = 0; }
 
   /** Drum separators come back together with the reels. */
   set separators(on: boolean) { this.wall[1].visible = on; }
 
   update(dt: number): void {
-    const open = this.hole > 0;
-    this.hole = this.holeGoal ? 1 : Math.max(0, this.hole - dt / 24);
-    this.portal.mesh.visible = open;
-    this.wall[0].visible = !open;
-    this.portal.open = this.hole;
-    if (open) this.portal.update(dt);
+    this.hole = this.holeGoal ? 1 : Math.max(0, this.hole - dt / 40);
+    this.wall[0].visible = !this.hole;
+    this.nest.update(dt, this.hole);
   }
 }
 

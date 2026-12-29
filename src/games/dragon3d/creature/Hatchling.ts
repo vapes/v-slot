@@ -5,6 +5,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { dragonModel, symbolTexture } from '../assets';
 import { scene3d } from '../config';
 import { clamp01, easeOutBack } from '../gl/Timeline';
+import type { Pose } from './flight';
 import { EGG, eggShell } from './eggShell';
 
 const H = scene3d.hatch;
@@ -17,7 +18,8 @@ export class Hatchling extends Group {
   private shards: { mesh: Mesh; way: Vector3; spin: Vector3 }[];
   private shellMat: MeshStandardMaterial;
   private core = new Mesh(new SphereGeometry(1, 20, 14), new MeshBasicMaterial({ color: 0xffa030, toneMapped: false, transparent: true }));
-  private baby = new Group();
+  /** The baby itself: leaves the egg and flies on its own (SkyChase). */
+  readonly body = new Group();
   private skin: MeshStandardMaterial;
   private head: Object3D | undefined;
   private mixer: AnimationMixer;
@@ -43,23 +45,23 @@ export class Hatchling extends Group {
     this.core.scale.set(EGG.rx * 0.86, EGG.ry * 0.86, EGG.rx * 0.86);
 
     const { scene, animations } = dragonModel();
-    const body = clone(scene);
+    const model = clone(scene);
     let skin: MeshStandardMaterial | undefined;
-    body.traverse((o) => {
+    model.traverse((o) => {
       if (o.name.startsWith('head1')) this.head = o;
       const m = o as Mesh;
       if (m.isMesh) m.material = skin = (m.material as MeshStandardMaterial).clone(); // without the big dragon's head lift
     });
     this.skin = skin!;
-    this.baby.add(body);
-    this.baby.visible = false;
-    this.mixer = new AnimationMixer(body);
+    this.body.add(model);
+    this.body.visible = false;
+    this.mixer = new AnimationMixer(model);
     const clip = this.mixer.clipAction(animations.find(a => a.name === 'fly')!);
     clip.time = Math.random();
     clip.timeScale = WING_BEAT;
     this.wings = clip;
     clip.play();
-    this.add(this.core, this.cup, ...this.shards.map(s => s.mesh), this.baby);
+    this.add(this.core, this.cup, ...this.shards.map(s => s.mesh), this.body);
   }
 
   /** The egg shakes harder and harder, light breaks out of the crack; p 0..1. */
@@ -86,33 +88,44 @@ export class Hatchling extends Group {
     this.shellMat.emissiveIntensity = 1.4 - 0.85 * p;
     const out = easeOutBack(clamp01(p * 1.5), 1.6);
     const b = H.baby;
-    this.baby.visible = true;
-    this.baby.position.set(b.x, b.fromY + (b.y - b.fromY) * out, b.z);
-    this.baby.rotation.set(0.15, this.yaw + (1 - clamp01(p * 1.3)) * 2.4, 0);
-    this.baby.scale.setScalar(b.scale * (0.25 + 0.75 * out));
+    this.body.visible = true;
+    this.body.position.set(b.x, b.fromY + (b.y - b.fromY) * out, b.z);
+    this.body.rotation.set(0.15, this.yaw + (1 - clamp01(p * 1.3)) * 2.4, 0);
+    this.body.scale.setScalar(b.scale * (0.25 + 0.75 * out));
   }
 
-  /** Runs from the fire: a startled hop, a turn, then off to the right by `way` px; the cup stays behind and burns away. p 0..1. */
-  flee(p: number, way: number): void {
-    const b = H.baby, c = H.chase;
-    const turn = clamp01(p / 0.22), run = clamp01((p - 0.1) / 0.9) ** 1.7;
-    this.wings.timeScale = WING_BEAT * (1 + (c.wings - 1) * turn);
-    this.baby.position.set(b.x + way * run, b.y + c.hop * Math.sin(turn * Math.PI / 2) + Math.sin(p * 21 + this.yaw * 4) * 16 * turn * (1 - p), b.z);
-    this.baby.rotation.set(0.15 * (1 - turn), this.yaw + (Math.PI / 2 - this.yaw) * turn, 0);
-    this.cup.scale.setScalar(Math.max(0.001, 1 - clamp01((p - 0.15) * 2)));
+  /** The empty cup burns away after the baby has left; p 0..1. */
+  fade(p: number): void { this.cup.scale.setScalar(Math.max(0.001, 1 - clamp01(p))); }
+
+  /** Free flight, on its own (`body` has left the egg). */
+  fly([x, y, z, scale, yaw, pitch, roll]: Pose): void {
+    this.wings.timeScale = WING_BEAT * H.wings;
+    this.body.position.set(x, -y, z);
+    this.body.rotation.set(pitch, yaw, roll ?? 0, 'YXZ');
+    this.body.scale.setScalar(scale);
   }
 
   /** Where the baby is (world). */
-  whereIs(out: Vector3): Vector3 { return this.baby.getWorldPosition(out); }
+  whereIs(out: Vector3): Vector3 { return this.body.getWorldPosition(out); }
+
+  /** Still in its egg. */
+  get home(): boolean { return this.body.parent === this; }
+
+  /** Its pose, to start a flight from. */
+  get pose(): Pose {
+    const { x, y, z } = this.whereIs(new Vector3());
+    return [x, -y, z, this.body.getWorldScale(new Vector3()).x, this.body.rotation.y, this.body.rotation.x];
+  }
 
   update(dt: number): void {
-    if (!this.baby.visible) return;
+    if (!this.body.visible) return;
     this.mixer.update(dt / 60);
     this.head?.scale.setScalar(H.baby.head);
   }
 
   dispose(): void {
     this.removeFromParent();
+    this.body.removeFromParent();
     this.shellMat.dispose();
     this.skin.dispose();
     this.core.geometry.dispose();

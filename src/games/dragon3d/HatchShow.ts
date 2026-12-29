@@ -1,6 +1,7 @@
 import { Group, Vector3 } from 'three';
 import { config, scene3d } from './config';
 import { cellCenter, type DragonDirector } from './creature/DragonDirector';
+import type { SkyChase } from './creature/SkyChase';
 import type { FireBreath } from './creature/FireBreath';
 import { EGG } from './creature/eggShell';
 import { Hatchling } from './creature/Hatchling';
@@ -14,6 +15,9 @@ const number = (size: number) => new Label({
   size, font: FONT_TITLE, fill: ['#FFFBE0', '#FFD84A', '#FF8A14'], stroke: '#4A1200', strokeWidth: size * 0.16, shadow: 4, zoom: 1.4,
 }, 70);
 
+/** The hatched babies, still at their eggs; `flee`: they are off, shells and numbers fade. */
+export interface Brood { babies: Hatchling[]; flee: (ms: number) => void }
+
 interface Egg { baby: Hatchling; holder: Group; at: Vector3; cell: Vector3; label: Label; spins: number }
 
 /**
@@ -26,26 +30,37 @@ export class HatchShow {
   private time = new Timeline();
   private babies: Hatchling[] = [];
 
-  constructor(private p: { reels: Reels3D; director: DragonDirector; fire: FireBreath }) {}
+  constructor(private p: { reels: Reels3D; sky: SkyChase; director: DragonDirector; fire: FireBreath }) {}
 
-  /** The triggering eggs: hatch and are chased away; the sum is shown by NestShow.intro ("YOU WON N"). */
-  async play(cells: [number, number][], spins: number[], fast: boolean): Promise<void> {
-    const k = fast ? H.fast : 1;
-    const eggs = await this.hatchAll(cells, spins, k);
-    await this.chase(eggs, k);
-    this.clear(eggs);
+  /** The triggering eggs hatch; their babies are handed over to NestShow.intro, which also shows the sum ("YOU WON N"). */
+  async play(cells: [number, number][], spins: number[], fast: boolean): Promise<Brood> {
+    const eggs = await this.hatchAll(cells, spins, fast ? H.fast : 1);
+    return {
+      babies: eggs.map(e => e.baby),
+      flee: ms => void this.time.run(ms, (p) => {
+        for (const { baby, label } of eggs) {
+          baby.fade(p * 1.6);
+          label.scale.setScalar(1 + 0.4 * p);
+          label.alpha = 1 - clamp01(p * 1.6);
+        }
+      }).then(() => this.clear(eggs)),
+    };
   }
 
-  /** Eggs on the free-spin reels: hatch, then every number flies into the spin counter (`fly`). */
+  /** Eggs on the free-spin reels: hatch, every number flies into the spin counter (`fly`), the babies up into the sky to the others. */
   async playInNest(found: { reel: number; row: number; spins: number }[], fast: boolean, fly: (from: Vector3) => Promise<void>): Promise<void> {
     const k = fast ? H.fast : 1;
     const eggs = await this.hatchAll(found.map(e => [e.reel, e.row]), found.map(e => e.spins), k);
+    for (const { baby } of eggs) {
+      const from = baby.pose;
+      const [x, , z, s] = from;
+      this.p.sky.join(baby, [from, [x + 20, 330, z, s, 1.2, -0.5], [x * 0.7 + 100, 120, 120, s, 2.2, -0.5]], H.escape.ms * k);
+    }
     await Promise.all([
       ...eggs.map(e => fly(e.label.position.clone().setZ(e.at.z))),
-      this.chase(eggs, k),
+      this.time.run(500 * k, p => eggs.forEach((e) => { e.baby.fade(p); e.label.alpha = 1 - p; })),
     ]);
     this.clear(eggs);
-    void this.p.director.fly('return', H.chase.backMs * k, this.time); // back on the perch while the reels spin again
     this.p.reels.clearWins(); // the field lights up again
   }
 
@@ -69,8 +84,8 @@ export class HatchShow {
   }
 
   private clear(eggs: Egg[]): void {
-    eggs.forEach(({ baby, holder, label }) => { baby.dispose(); holder.removeFromParent(); label.dispose(); });
-    this.babies = [];
+    eggs.forEach(({ holder, label }) => { holder.removeFromParent(); label.dispose(); });
+    this.babies = this.babies.filter(b => !eggs.some(e => e.baby === b)); // SkyChase flies and disposes them
   }
 
   private async hatch(e: Egg, index: number, k: number): Promise<void> {
@@ -90,36 +105,8 @@ export class HatchShow {
     });
   }
 
-  /**
-   * The big dragon drives the babies out: fire from its perch startles them one
-   * after the other, from the left; they flee to the right, it takes off and
-   * chases them out of the screen, breathing fire at the last one.
-   */
-  private async chase(eggs: Egg[], k: number): Promise<void> {
-    const { director, fire } = this.p;
-    const c = H.chase;
-    const row = [...eggs].sort((a, b) => a.cell.x - b.cell.x);
-    const late = (i: number) => (row.length > 1 ? (i / (row.length - 1)) * c.stagger : 0);
-    const last = row[0].baby;
-    const aim = new Vector3(), [bx, by, bz] = c.behind;
-    director.blow(() => last.whereIs(aim).add(new Vector3(-bx, by, bz)), (c.scareMs + c.ms * c.flee[1]) * k, c.fireSize, c.fireSpread);
-    await this.time.run(c.scareMs * k);
-    const lit = new Set<Egg>();
-    await Promise.all([
-      director.fly('chase', c.ms * k, this.time),
-      this.time.run(c.ms * k, p => row.forEach((e, i) => {
-        const from = c.flee[0] + late(i);
-        const q = clamp01((p - from) / (c.flee[1] - c.flee[0]));
-        e.baby.flee(q, c.exitX - e.cell.x);
-        if (q > 0 && !lit.has(e)) { lit.add(e); fire.burst(e.at.clone(), 12, 60, 60); }
-        e.label.scale.setScalar(1 + 0.4 * q);
-        e.label.alpha = 1 - clamp01(q * 2.5);
-      })),
-    ]);
-  }
-
   update(dt: number): void {
     this.time.update(dt);
-    this.babies.forEach(b => b.update(dt));
+    this.babies.forEach((b) => { if (b.home) b.update(dt); });
   }
 }

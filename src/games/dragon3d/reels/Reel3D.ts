@@ -45,6 +45,9 @@ export class Reel3D {
   /** Visible cells, top → bottom. */
   get visible(): Tile[] { return this.tiles.slice(1, 1 + ROWS); }
 
+  /** See Tile.solid; the cells above and below the window too. */
+  set solid(v: number) { for (const t of this.tiles) t.solid = v; }
+
   /** True until the drum has landed on its targets. */
   get isSpinning(): boolean { return this.state === 'bounceUp' || this.state === 'spinUp' || this.state === 'spinning'; }
 

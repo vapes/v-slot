@@ -4,7 +4,7 @@ import { gameEvents } from '@/engine/headless';
 import { easeInOut, type Timeline } from '../gl/Timeline';
 import { view } from '../gl/view';
 import type { Dragon } from './Dragon';
-import { flightPose, outOfSight, type Pose } from './flight';
+import { flightPose, nearYaw, outOfSight, type Pose } from './flight';
 import type { FireBreath } from './FireBreath';
 
 const { reelOffsetX: RX, reelWidth: RW, cellHeight: CH, reelAreaWidth: AW, reelAreaHeight: AH } = config;
@@ -68,7 +68,6 @@ export class DragonDirector {
   /** The nest has the dragon. */
   get busy(): boolean { return this.feature; }
   holds(ticket: number): boolean { return this.flight === ticket; }
-  /** `burning`: it keeps breathing fire while it takes off. */
   take(burning = false): number {
     if (!burning) this.dragon.stopBreath();
     this.dragon.play('fly', 0.25);
@@ -79,25 +78,30 @@ export class DragonDirector {
   /** Fire on the wing. */
   blow(target: () => Vector3, ms: number, size: number, spread = 0.16): void { this.dragon.breathe(target, ms, 1, { size, spread }); }
 
-  /** Out of sight (deep in the lair). */
-  set hidden(v: boolean) { this.dragon.group.visible = !v; }
-
-  /** A scripted flight (config.json → scene3d.flights) from where the dragon is; `return` and `rise` end on the perch. */
-  async fly(name: keyof typeof scene3d.flights, ms: number, time: Timeline): Promise<void> {
-    const { dragon } = this;
+  /** A scripted flight (config.json → scene3d.flights); `return` ends on the perch. */
+  fly(name: keyof typeof scene3d.flights, ms: number, time: Timeline): Promise<void> {
     const path = outOfSight(scene3d.flights[name] as Pose[], view.top);
-    const home = name === 'return' || name === 'rise';
-    const start = name === 'chase' || name === 'dive' ? [dragon.at] : [];
-    const keys = [...start, ...path, ...(home ? [dragon.perch] : [])];
-    const ticket = this.take(name === 'chase');
+    return this.follow(name === 'return' ? path : [this.pose, ...path], ms, time, { home: name === 'return', ease: easeInOut });
+  }
+
+  /** Along the poses. `home`: the last stretch leads to the perch; `sits`: it settles down where the path ends; `burning`: it goes on breathing fire. */
+  async follow(path: Pose[], ms: number, time: Timeline, o: { home?: boolean; sits?: boolean; burning?: boolean; ease?: (p: number) => number } = {}): Promise<void> {
+    const { dragon } = this;
+    path[0][4] = nearYaw(path[0][4], path[1][4]);
+    const last = path[path.length - 1];
+    const [x, y, z, scale, yaw, pitch] = dragon.perch;
+    const keys = o.home ? [...path, [x, y, z, scale, nearYaw(yaw, last[4]), pitch] as Pose] : path;
+    const ticket = this.take(o.burning);
     let landing = false;
     await time.run(ms, (p) => {
       if (!this.holds(ticket)) return;
-      dragon.fly(flightPose(keys, name === 'burst' || name === 'chase' ? p ** 1.25 : easeInOut(p)));
-      if (home && !landing && p > 0.72) { landing = true; dragon.play('idle', 0.6); }
+      dragon.fly(flightPose(keys, o.ease ? o.ease(p) : p));
+      if ((o.home || o.sits) && !landing && p > 0.72) { landing = true; dragon.play('idle', 0.6); }
     });
-    if (home && this.holds(ticket)) dragon.fly(null);
+    if (o.home && this.holds(ticket)) dragon.fly(null);
   }
+
+  get breathing(): boolean { return this.dragon.breathing; }
 
   /** Fire runs over the reels from side to side. */
   sweep(ms: number, power: number): void {
@@ -108,10 +112,10 @@ export class DragonDirector {
     }, ms, power, { spread: 0.3 });
   }
 
-  /** Short aimed breath that sets a cell on fire. */
+  /** Short aimed breath that sets a cell on fire; from the sky it goes over the frame. */
   burn(reel: number, row: number, ms: number): void {
     const at = cellCenter(reel, row, 30);
-    this.dragon.breathe(() => at, ms, 0.9, { size: 84, life: 0.5, spread: 0.1 });
+    this.dragon.breathe(() => at, ms, 0.9, { size: 84, life: 0.5, spread: 0.1, front: at.z + 30 });
   }
 
   /** Keeps an eye on something (a hatching egg). */

@@ -75,6 +75,7 @@ export class Tile extends Object3D {
   constructor(id: string) {
     super();
     this.ring.visible = false;
+    this.body.renderOrder = -1;
     this.add(this.body, this.art, this.ring);
     this.setSymbol(id);
   }
@@ -97,6 +98,13 @@ export class Tile extends Object3D {
 
   /** 1 = lit, less = dimmed loser / spin blur. */
   set light(v: number) { this.bright = v; }
+
+  /** The stone cell: 1 = solid (the gates), less = the nest shines through, 0 = only the symbol. */
+  set solid(v: number) {
+    this.stone.transparent = v < 1;
+    this.stone.opacity = v;
+    this.body.visible = v > 0;
+  }
 
   setWindow(on: boolean): void {
     const planes = on ? WINDOW : null;
