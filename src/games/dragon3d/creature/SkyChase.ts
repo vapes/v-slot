@@ -10,16 +10,20 @@ const C = scene3d.sky;
 const between = ([a, b]: number[]) => a + Math.random() * (b - a);
 
 interface Cub { baby: Hatchling; lead: number; keys: Pose[]; age: number; ms: number; leaves: boolean }
+type Way = 'up' | 'out';
 
 /**
  * The free spins long the dragon chases its hatchlings around the castle and
- * the moon, breathing fire at the last one, while the player robs the nest.
- * Everybody flies on one circle (`skyPose`), each baby ahead by its `lead`.
+ * the moon, breathing fire at the last one, while the player robs the nest:
+ * far away, black shapes against the sky (`silhouette`). Everybody flies on one
+ * circle (`skyPose`), each baby ahead by its `lead`.
  */
 export class SkyChase {
   readonly group = new Group();
   private cubs: Cub[] = [];
   private turn = 0;
+  /** The whole pack is still out of the picture on the left: 1 → 0 while it flies in. */
+  private aside = 0;
   private hunting = false;
   private ticket = -1;
   private since = 0;
@@ -28,31 +32,35 @@ export class SkyChase {
 
   constructor(private director: DragonDirector) {}
 
-  /** The circle starts to turn; the dragon joins it with `hunt` in `ms`, on the near side. The babies `join`. */
-  begin(ms: number): void { this.turn = -ms / C.turnMs; }
-
   /** Place on the circle in `ms` from now. */
-  slot(ms: number, lead = 0): Pose { return skyPose(C, this.turn + ms / C.turnMs + lead, view.top); }
+  private slot(ms: number, lead = 0): Pose {
+    const pose = skyPose(C, this.turn + ms / C.turnMs + lead, view.top);
+    pose[0] -= this.aside ** 2 * C.enterFrom * (1 - pose[2] / C.eye[2]);
+    return pose;
+  }
 
-  /** A baby flies along `keys` (from where it is) up to its place in front of the others; if the sky is full it flies away. */
-  join(baby: Hatchling, keys: Pose[], ms: number): void {
+  /** A baby flies along `keys` (from where it is): `up` to its place in front of the others (if the sky is full it flies away), or `out` of the picture, to come back with the pack (`hunt`). */
+  join(baby: Hatchling, keys: Pose[], ms: number, way: Way = 'up'): void {
     this.group.attach(baby.body);
     const taken = this.cubs.filter(c => !c.leaves).map(c => c.lead);
     const lead = Array.from({ length: C.cubs }, (_, i) => C.lead[0] + i * C.lead[1]).find(l => !taken.includes(l));
+    if (way === 'out') this.aside = 1;
     const end = lead === undefined ? AWAY : this.slot(ms, lead);
     const last = keys[keys.length - 1];
     this.cubs.push({
       baby, lead: lead ?? 0, ms, age: 0, leaves: lead === undefined,
-      keys: [...keys, [end[0], end[1], end[2], C.cubScale, nearYaw(end[4], last[4]), end[5]]],
+      keys: way === 'out' ? keys : [...keys, [end[0], end[1], end[2], C.cubScale, nearYaw(end[4], last[4]), end[5]]],
     });
   }
 
-  /** The dragon is on the circle: from now on it hunts by itself. */
+  /** The pack comes in from the left, the dragon last; from now on it hunts by itself. */
   hunt(): void {
+    this.turn = -C.enterMs / C.turnMs;
+    this.aside = 1;
     this.ticket = this.director.take();
     this.hunting = true;
     this.since = 0;
-    this.fireIn = 300;
+    this.fireIn = C.enterMs;
   }
 
   /** The dragon turns back (the next flight takes it), the babies get away. */
@@ -74,6 +82,7 @@ export class SkyChase {
   update(dt: number): void {
     const ms = (dt * 1000) / 60;
     this.turn += ms / C.turnMs;
+    if (this.hunting) this.aside = Math.max(0, this.aside - ms / C.enterMs);
     for (const c of this.cubs) {
       c.age += ms;
       c.baby.fly(this.pose(c));
@@ -96,4 +105,4 @@ export class SkyChase {
 }
 
 /** Over the right edge, far away. */
-const AWAY: Pose = [1250, 60, -900, 1, Math.PI / 2, -0.1];
+const AWAY: Pose = [1900, -500, -3000, C.cubScale, Math.PI / 2, -0.1];

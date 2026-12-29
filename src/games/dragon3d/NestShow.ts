@@ -2,7 +2,7 @@ import { Vector3, type Group } from 'three';
 import { formatMoney, t } from '@/engine/headless';
 import { config, scene3d } from './config';
 import type { DragonDirector } from './creature/DragonDirector';
-import { nearYaw, outOfSight, type Pose } from './creature/flight';
+import { outOfSight, type Pose } from './creature/flight';
 import type { SkyChase } from './creature/SkyChase';
 import type { FireBreath } from './creature/FireBreath';
 import { Timeline } from './gl/Timeline';
@@ -25,9 +25,10 @@ export interface NestShowParts {
 
 /**
  * The base reels are the gates of the Dragon's Nest.
- * In: the dragon spits fire at its hatchlings, they flee through the gates and
- * it breaks them right behind; babies and dragon come out in the sky behind the
- * reels (SkyChase goes on there for all free spins). The nest lies open: "YOU
+ * In: the dragon spits fire at its hatchlings, they flee over the frame behind
+ * the reels, it dives after them, and the hunt breaks the gates from behind and
+ * goes on over the player's head, then far away in the sky (SkyChase, for all
+ * free spins). The nest lies open: "YOU
  * WON N FREE SPINS", then its treasures fly out onto the reels.
  * Out: the dragon comes back, knocks the treasures into the nest again and
  * sits down on its gold; "TOTAL WIN"; dawn, the gates close and it climbs
@@ -43,18 +44,15 @@ export class NestShow {
   async intro(spins: number, grid: string[][], brood: Brood, fast: boolean): Promise<void> {
     const { reels, frame, world, director, fire, text, sky } = this.p;
     const k = this.pace(fast);
-    const [scare, raid] = [S.scareMs * k, S.raidMs * k];
+    const [scare, hide, burst] = [S.scareMs * k, S.hideMs * k, S.burstMs * k];
     world.setNight(true);
-    sky.begin(scare + raid);
     this.escape(brood, k);
     const last = new Vector3();
-    director.blow(() => brood.babies[0].whereIs(last), scare + raid * 0.3, 100);
+    director.blow(() => brood.babies[0].whereIs(last), scare + hide * 0.4, 100);
     await this.time.run(scare);
-    const keys = scene3d.flights.raid as Pose[];
-    const end = sky.slot(raid);
-    end[4] = nearYaw(end[4], keys[keys.length - 1][4]);
-    const flight = director.follow([director.pose, ...keys, end], raid, this.time, { burning: true }).then(() => sky.hunt());
-    await this.time.run(raid * S.raidHit);
+    await director.follow([director.pose, ...scene3d.flights.hide as Pose[]], hide, this.time, { burning: true });
+    const flight = director.follow([director.pose, ...outOfSight(scene3d.flights.burst as Pose[], view.top)], burst, this.time).then(() => sky.hunt());
+    await this.time.run(burst * S.burstHit);
     this.shatter.explode(reels.field);
     this.smash();
     await this.time.run(S.wordsMs * k);
@@ -67,17 +65,16 @@ export class NestShow {
     await this.rob(grid, k);
   }
 
-  /** The babies: startled to the right, then one after the other through the gates and up into the sky. */
+  /** The babies: startled to the right, over the frame and down behind the reels, then out through the gates just ahead of the dragon and over the player's head. */
   private escape(brood: Brood, k: number): void {
     const n = brood.babies.length;
+    const [away, out] = [scene3d.flights.cubsHide, scene3d.flights.cubsOut] as Pose[][];
     brood.babies.forEach((b, i) => {
       const from = b.pose;
       const [x, y, z, s] = from;
-      const off = (i - (n - 1) / 2) * 46;
-      this.p.sky.join(b, [
-        from, [x + 40, y - 46, z + 20, s, 1.3, -0.2], [x * 0.5 + 170 + off, (y + 380) / 2, z - 30, s, 2.2, 0.2],
-        [CENTER.x + off, 470 + (i % 2) * 40, 30, s, 3.14, 0.1], [CENTER.x + off * 0.8, 400, -330, s, 3.1, -0.4], [225 + off * 0.6, 150, -640, s, 2.3, -0.4],
-      ], S.cubsMs * k);
+      const off = (i - (n - 1) / 2) * S.cubsApart;
+      const beside = (keys: Pose[]) => keys.map(([kx, ky, kz, ks, ...turn]) => [kx + off, ky + (i % 2) * 40, kz, ks * s, ...turn] as Pose);
+      this.p.sky.join(b, [from, [x + 40, y - 46, z + 20, s, 1.3, -0.2], ...beside(away), ...beside(outOfSight(out, view.top))], S.cubsMs * k, 'out');
     });
     brood.flee(S.scareMs * 1.6 * k);
   }

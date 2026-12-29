@@ -37,7 +37,7 @@ export class Stage {
     this.renderer.autoClear = false;
     this.renderer.localClippingEnabled = true;
     const d = scene3d.cameraDistance;
-    this.camera = new PerspectiveCamera((2 * Math.atan(H / 2 / d) * 180) / Math.PI, W / H, 100, d * 2.5);
+    this.camera = new PerspectiveCamera((2 * Math.atan(H / 2 / d) * 180) / Math.PI, W / H, 100, d * 5);
     this.camera.position.set(W / 2, -H / 2, d);
     this.worldCamera = new PerspectiveCamera(scene3d.worldFov, W / H, 1, 900);
     this.quality = Math.min(window.devicePixelRatio || 1, scene3d.maxResolution);

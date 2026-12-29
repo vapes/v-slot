@@ -5,6 +5,7 @@ import {
 import { scene3d } from '../config';
 import { aimChain } from './aim';
 import type { Pose } from './flight';
+import { silhouette } from './silhouette';
 import { skinLight } from './skinLight';
 import { liftHead, towardsPlayer } from './headLift';
 import { PawGrip } from './PawGrip';
@@ -68,6 +69,7 @@ export class Dragon {
     this.skin = body!.material as MeshStandardMaterial;
     this.lift = liftHead(body!, new Map(this.chain.map(({ bone: b }, i) => [b, [0.3, 0.7, 1][i]])));
     this.under = skinLight(this.skin);
+    silhouette(this.skin, 'dragon');
     this.skin.envMapIntensity = 0.55;
     this.group.add(gltf.scene);
     this.grip = new PawGrip(gltf.scene);

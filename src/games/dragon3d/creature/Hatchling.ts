@@ -7,6 +7,7 @@ import { scene3d } from '../config';
 import { clamp01, easeOutBack } from '../gl/Timeline';
 import type { Pose } from './flight';
 import { EGG, eggShell } from './eggShell';
+import { silhouette } from './silhouette';
 
 const H = scene3d.hatch;
 const WING_BEAT = 1.7;
@@ -53,6 +54,7 @@ export class Hatchling extends Group {
       if (m.isMesh) m.material = skin = (m.material as MeshStandardMaterial).clone(); // without the big dragon's head lift
     });
     this.skin = skin!;
+    silhouette(this.skin, 'baby');
     this.body.add(model);
     this.body.visible = false;
     this.mixer = new AnimationMixer(model);
