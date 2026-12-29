@@ -1,6 +1,7 @@
 """Cuts the painted sheets (transparent PNG, one sprite per grid cell) into game sprites.
 
   art/atlas/symbols.png, letters.png  → public/games/dragon3d/symbols/<id>.webp   (3x the reel cell, transparent)
+  art/atlas/wild.png                  → symbols/wild.webp: the ring (in place of the dragon's head on the symbol sheet)
   art/atlas/controls.png              → public/games/dragon3d/ui/<name>.webp      (button bases, icons, coin, wide buttons)
   (drawn here)                        → symbols/_cell.jpg  the dark stone behind every symbol
 
@@ -69,6 +70,9 @@ def symbols():
     sheet = load('symbols')
     for i, name in enumerate(['egg', 'wild', 'chest', 'gold', 'crystal', 'goblet']):
         s = cut(sheet, (i % 3 * 512, i // 3 * 512, 512, 512))
+        if name == 'wild':  # repainted: an emerald ring, a sheet of its own
+            ring = load('wild')
+            s = cut(ring, (0, 0, ring.shape[1], ring.shape[0]))
         k = min(CELL[0] * TREASURE_FIT[0] / s.shape[1], CELL[1] * TREASURE_FIT[1] / s.shape[0])
         save(OUT / f'symbols/{name}.webp', centred(scale(s, s.shape[1] * k, s.shape[0] * k), CELL))
     sheet = load('letters')
