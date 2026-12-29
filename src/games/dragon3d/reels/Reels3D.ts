@@ -122,11 +122,14 @@ export class Reels3D implements ReelsPort {
   /** Sticky wilds lose their flames (the tiles themselves are about to fly). */
   douse(): void { this.sticky.forEach((s) => { s.flame.on = false; }); }
 
-  /** New reels ride in one after the other. */
-  enter(grid: string[][], side: 1 | -1, ms: number): void {
-    const frames = (ms * 60) / 1000;
-    this.reels.forEach((r, i) => r.enter(grid[i], side, frames * 0.64, i * frames * 0.12));
+  /** The two halves of the field as the leaves of a lift door: 0 = wide open (behind the frame), 1 = shut. */
+  set doors(p: number) {
+    const way = (config.reelAreaWidth / 2) * (1 - p);
+    this.reels.forEach((r, i) => { r.aside = i < COLS / 2 ? -way : way; });
   }
+
+  /** Light of the whole field (until clearWins). */
+  set light(v: number) { this.eachCell((t) => { t.light = v; }); }
 
   // ── wins ──
   showWins(result: SpinResult, cycleMs = 1500): void { this.highlight(result.wins, t => t.startWin(cycleMs)); }

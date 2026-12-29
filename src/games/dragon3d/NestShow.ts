@@ -5,7 +5,7 @@ import type { DragonDirector } from './creature/DragonDirector';
 import { outOfSight, type Pose } from './creature/flight';
 import type { SkyChase } from './creature/SkyChase';
 import type { FireBreath } from './creature/FireBreath';
-import { Timeline } from './gl/Timeline';
+import { easeInOut, Timeline } from './gl/Timeline';
 import { view } from './gl/view';
 import type { Brood } from './HatchShow';
 import type { ReelFrame } from './reels/ReelFrame';
@@ -32,8 +32,8 @@ export interface NestShowParts {
  * scenery shows through it: "YOU WON N FREE SPINS", then the treasures fly out
  * of the heaps of gold on the ground onto the reels.
  * Out: the dragon comes back, knocks the treasures back onto the heaps and
- * sits down behind the frame; "TOTAL WIN"; dawn, the gates close and it climbs
- * back onto the frame.
+ * flies in; the base reels shut behind it at once like the doors of a lift;
+ * "TOTAL WIN" over them; dawn, and it climbs back onto the frame.
  */
 export class NestShow {
   readonly shatter = new Shatter();
@@ -80,30 +80,41 @@ export class NestShow {
   }
 
   async outro(total: number, baseGrid: string[][], fast: boolean): Promise<void> {
-    const { reels, frame, world, director, fire, text, sky } = this.p;
+    const { reels, world, director, fire, text, sky } = this.p;
     const k = this.pace(fast);
     const ms = S.backMs * k;
     sky.end(ms * 0.45);
     const back = director.follow([director.pose, ...outOfSight(scene3d.flights.comeback as Pose[], view.top)], ms, this.time, { sits: true });
     await this.time.run(ms * S.backHit);
     reels.douse();
-    this.shatter.sack(reels.field, N.loot.ms * 0.6 * k);
+    this.shatter.sack(reels.field, ms * (S.doorsAt - S.backHit));
     this.smash();
-    await Promise.all([back, this.time.run(N.loot.ms * 0.6 * k)]);
-    reels.clearSticky();
+    await this.time.run(ms * (S.doorsAt - S.backHit));
+    await Promise.all([back, this.shut(baseGrid, S.doorsMs * k)]);
+    await this.time.run(S.dimMs * k, (p) => { reels.light = 1 + (S.dim - 1) * p; });
     const money = (p: number) => formatMoney(config, Math.round(total * p));
     await text.show([{ kind: 'title', text: t('feature.total'), y: -48 }, { kind: 'money', text: money(0), y: 46 }],
       config.featureTiming.outroMs * k + S.countMs * k, line => fire.burst(new Vector3(CENTER.x, CENTER.y + 48 - line * 94, 60), 20, 120, 190),
       { ms: S.countMs * k, text: money });
     world.setNight(false);
-    // the gates come down
-    this.shatter.reset();
-    reels.clearWins(); // lights on again after the hatching
-    reels.enter(baseGrid, -1, S.enterMs * k);
     await Promise.all([
       director.follow([director.pose, ...scene3d.flights.climb as Pose[]], S.climbMs * k, this.time, { home: true }),
-      this.time.run(S.enterMs * k, (p) => { if (p > 0.6) frame.separators = true; }).then(() => frame.mend()),
+      this.time.run(S.dimMs * k, (p) => { reels.light = S.dim + (1 - S.dim) * p; }),
     ]);
+  }
+
+  /** The dragon is in: the base reels slide in behind it from both sides, like the doors of a lift. */
+  private async shut(grid: string[][], ms: number): Promise<void> {
+    const { reels, frame, fire } = this.p;
+    this.shatter.reset();
+    reels.clearSticky();
+    reels.snapTo(grid);
+    reels.doors = 0;
+    await this.time.run(ms, (p) => { reels.doors = easeInOut(p); });
+    frame.separators = true;
+    frame.mend();
+    this.tremble = 0.5;
+    for (const y of [-150, -50, 50, 150]) fire.burst(new Vector3(CENTER.x, CENTER.y + y, 24), 5, 60, 40);
   }
 
   private pace(fast: boolean): number { return fast ? Math.max(config.featureTiming.fastFactor, S.minFast) : 1; }

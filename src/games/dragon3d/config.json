@@ -57,7 +57,7 @@
       "silhouette": { "color": "#04050b", "from": 2500, "to": 3700 }
     },
     "shatter": { "splinters": 90, "spread": 13, "lift": 6, "forward": 21, "spin": 0.16, "gravity": 0.5 },
-    "show": { "scareMs": 450, "hideMs": 1100, "burstMs": 1500, "burstHit": 0.27, "wordsMs": 1050, "backMs": 3700, "backHit": 0.68, "climbMs": 1300, "enterMs": 1100, "countMs": 1200, "minFast": 0.6 },
+    "show": { "scareMs": 450, "hideMs": 1100, "burstMs": 1500, "burstHit": 0.27, "wordsMs": 1050, "backMs": 3700, "backHit": 0.68, "climbMs": 1300, "doorsAt": 0.79, "doorsMs": 520, "dimMs": 260, "dim": 0.14, "countMs": 1200, "minFast": 0.6 },
     "hatch": {
       "lift": 420, "staggerMs": 750, "crackMs": 1300, "jolts": 3, "hatchMs": 1000, "holdMs": 800, "fast": 0.45,
       "fieldLight": 0.4, "number": 42, "numberAt": [0, -30], "wings": 1.6,

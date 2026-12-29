@@ -8,11 +8,16 @@ import { rect, roundRectPath } from '../gl/shapes';
 import { cellTexture, symbolTexture } from '../assets';
 
 const { width: SW, height: SH } = config.symbol;
-const TOP = config.reelOffsetY!;
+const TOP = config.reelOffsetY!, LEFT = config.reelOffsetX;
+/** The painted frame hides this much beside the reels, px. */
+const EDGE = 5;
 const { tileDepth: DEPTH, drumRadius: R } = scene3d.reels;
 
-/** The reel window: tiles scrolling past the frame are cut off here (popped-out winners are not). */
-const WINDOW = [new Plane(new Vector3(0, -1, 0), -TOP), new Plane(new Vector3(0, 1, 0), TOP + config.reelAreaHeight - config.symbol.gap)];
+/** The reel window: tiles moving past the frame are cut off here (popped-out winners are not). */
+const WINDOW = [
+  new Plane(new Vector3(0, -1, 0), -TOP), new Plane(new Vector3(0, 1, 0), TOP + config.reelAreaHeight - config.symbol.gap),
+  new Plane(new Vector3(1, 0, 0), EDGE - LEFT), new Plane(new Vector3(-1, 0, 0), LEFT + config.reelAreaWidth - config.symbol.gap + EDGE),
+];
 
 /** Slab whose sides reuse the dark border of the stone picture. */
 const slab = (() => {
