@@ -12,6 +12,12 @@ const RY = config.reelOffsetY!;
 export const cellCenter = (reel: number, row: number, z = 0) =>
   new Vector3(RX + reel * RW + config.symbol.width / 2, -(RY + row * CH + config.symbol.height / 2), z);
 
+/** Straight into the player's eyes. */
+function atPlayer(): Vector3 {
+  const [x, y, z] = scene3d.dragon.life.atPlayer.look;
+  return new Vector3(x, -y, z);
+}
+
 const between = ([a, b]: number[]) => a + Math.random() * (b - a);
 
 /**
@@ -124,7 +130,8 @@ export class DragonDirector {
   /** The player tapped somewhere: the dragon glances there. */
   notice(x: number, y: number): void {
     if (this.dragon.breathing) return;
-    this.dragon.lookAt(new Vector3(x, -y, 260));
+    if (this.dragon.touch(x, y)) this.dragon.lookAt(atPlayer()); // who was that?
+    else this.dragon.lookAt(new Vector3(x, -y, 260));
     this.gazeIn = 1600;
   }
 
@@ -138,7 +145,8 @@ export class DragonDirector {
     this.gazeIn -= ms;
     if (this.gazeIn <= 0) {
       this.gazeIn = between(scene3d.idle.gazeEveryMs);
-      this.dragon.lookAt(new Vector3(between([60, 520]), -between([120, 620]), between([250, 700])));
+      if (Math.random() < scene3d.dragon.life.atPlayer.chance) this.dragon.lookAt(atPlayer());
+      else this.dragon.lookAt(new Vector3(between([60, 520]), -between([120, 620]), between([250, 700])));
     }
     this.idleIn -= ms;
     if (this.idleIn > 0) return;

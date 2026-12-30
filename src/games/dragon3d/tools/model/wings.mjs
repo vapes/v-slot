@@ -13,6 +13,8 @@ const FINGERS = [
 ];
 /** How far from the middle of a bone the membrane may end: it is drawn up to it, for the new bones are thinner. */
 const REACH = { arm: 3.4, finger: 1.5 };
+/** The hooked claw at the wrist, as sculpted (outwards, forward, up): drawn in to `size` towards its root. */
+const CLAW = { root: [28.9, -3.6, 14.8], from: -4.4, to: -3, beyond: 22, size: 0.68 };
 const LONG = 16; // length of the strut piece at radius 1
 
 /** Slender wing bones sculpted in Blender (tools/sculpt/wing.py) in place of the wyvern's arms. */
@@ -32,7 +34,7 @@ export function sculptedWings(doc, mesh, dir, sails) {
 
     drawIn(mesh, sails, side, place);
     addPart(mesh, arm, PART_AT.arm, side, (i) => {
-      const [x, z, y] = arm.p.slice(i * 3, i * 3 + 3), [nx, nz, ny] = arm.n.slice(i * 3, i * 3 + 3);
+      const [x, z, y] = smallerClaw(arm.p.slice(i * 3, i * 3 + 3)), [nx, nz, ny] = arm.n.slice(i * 3, i * 3 + 3);
       const p = place([x, y, z]);
       return { p: p.toArray(), n: [nx * side, ny, nz], ...skinned.arm(p) };
     }, true);
@@ -56,6 +58,13 @@ export function sculptedWings(doc, mesh, dir, sails) {
       }
     }
   }
+}
+
+function smallerClaw(p) {
+  const { root, from, to, beyond, size } = CLAW;
+  const t = p[0] < beyond ? 0 : Math.max(0, Math.min(1, (p[1] - from) / (to - from)));
+  const k = 1 + (size - 1) * t * t * (3 - 2 * t);
+  return p.map((x, i) => root[i] + (x - root[i]) * k);
 }
 
 /** Skin weights at a place, from the old vertices around it; the shrunken hand (`fly.arm3`) carries nothing. */

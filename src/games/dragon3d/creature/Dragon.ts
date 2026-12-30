@@ -2,8 +2,10 @@ import {
   AnimationMixer, Group, LoopOnce, type AnimationAction, type AnimationClip, type Bone, type Mesh, type MeshStandardMaterial, type Object3D, type SkinnedMesh,
   Vector3,
 } from 'three';
-import { scene3d } from '../config';
+import { config, scene3d } from '../config';
 import { aimChain } from './aim';
+import { DragonEyes } from './DragonEyes';
+import { DragonLife, follow } from './DragonLife';
 import type { Pose } from './flight';
 import { isSails, orderSails, translucent } from './sails';
 import { silhouette } from './silhouette';
@@ -38,7 +40,11 @@ export class Dragon {
   private sails: SkinnedMesh;
   /** Golden light from below; brighter while it breathes fire. */
   private under: { value: number }[];
+  /** Where the head points, and the eyes, which are there first. */
   private look = new Vector3();
+  private eyeLook = new Vector3();
+  private eyes: DragonEyes;
+  private life = new DragonLife();
   private lookGoal = new Vector3();
   private aim = 0;
   private aimGoal = scene3d.dragon.gaze;
@@ -81,6 +87,7 @@ export class Dragon {
       skin.envMapIntensity = 0.55;
       return skinLight(skin);
     });
+    this.eyes = new DragonEyes(body!, this.head);
     this.group.add(gltf.scene);
     this.grip = new PawGrip(gltf.scene);
     this.group.scale.setScalar(d.scale);
@@ -96,6 +103,7 @@ export class Dragon {
     this.mixer.addEventListener('finished', () => this.play('idle'));
     this.lookGoal.set(d.x + 220, -420, 500);
     this.look.copy(this.lookGoal);
+    this.eyeLook.copy(this.lookGoal);
   }
 
   private get thin(): MeshStandardMaterial { return this.sails.material as MeshStandardMaterial; }
@@ -112,7 +120,8 @@ export class Dragon {
   /** Where the dragon sits between flights (or is right now, with the drop of a roar). */
   get perch(): Pose {
     const d = scene3d.dragon;
-    return [d.x, d.y + this.drop, d.z - this.drop * 1.5, d.scale, d.yaw, d.pitch];
+    const { breath, flinch } = d.life, { life } = this;
+    return [d.x, d.y + this.drop - life.chest * breath.liftPx - life.flinch * flinch.px, d.z - this.drop * 1.5 - life.flinch * flinch.px * 2, d.scale, d.yaw, d.pitch];
   }
 
   /** Where it is right now, flying or not. */
@@ -124,6 +133,16 @@ export class Dragon {
 
   lookAt(p: Vector3): void {
     this.lookGoal.copy(p);
+  }
+
+  /** A tap at a place of the screen (game px): on its head it starts back and blinks. */
+  touch(x: number, y: number): boolean {
+    const at = this.head.getWorldPosition(new Vector3()).lerp(this.mouth(), 0.5);
+    const { width, height } = config.canvas, near = scene3d.cameraDistance / (scene3d.cameraDistance - at.z);
+    const dx = width / 2 + (at.x - width / 2) * near - x, dy = height / 2 + (-at.y - height / 2) * near - y;
+    const hit = !this.pose && Math.hypot(dx, dy) < scene3d.dragon.life.flinch.headPx;
+    if (hit) this.life.poke();
+    return hit;
   }
 
   /** Breathes fire at a (moving) target; a new breath replaces the running one. `onHit`: the first flames have arrived. */
@@ -149,6 +168,8 @@ export class Dragon {
       if (b.age > b.ms + d.jawMs) this.breath = null;
     }
     const blowing = !!b && b.age > d.jawMs && b.age < b.ms + d.jawMs;
+    this.life.update((dt * 1000) / 60, !this.pose && this.current === 'idle', !!b);
+    this.eyeLook.lerp(this.lookGoal, follow((dt * 1000) / 60, d.life.eyes.ms));
     this.look.lerp(this.lookGoal, Math.min(1, dt * (b ? 0.16 : 0.045)));
     // the roar clip throws the head back by itself: let it, unless there is fire to aim
     this.aimGoal = b ? 1 : this.current === 'idle' && !this.pose ? d.gaze : 0;
@@ -174,6 +195,7 @@ export class Dragon {
     this.jaw.rotation.x += (d.jawRest.angle - this.jaw.rotation.x) * this.calm;
     this.jaw.rotateOnAxis(X, -this.mouthOpen * d.jawAngle);
     this.group.updateMatrixWorld(true);
+    this.eyes.update(this.eyeLook, this.life, this.fire.glow);
 
     if (b?.onHit && b.age > d.jawMs + b.shape.life * 1000 * scene3d.fire.reach) {
       b.onHit();

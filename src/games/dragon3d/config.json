@@ -35,7 +35,16 @@
     "multiplier": { "size": 0.44, "y": 0.77, "outline": 0.22, "word": [0.6, 0.68] },
     "dragon": {
       "x": 200, "y": 222, "z": -20, "scale": 10.5, "yaw": 0.45, "pitch": -0.7,
-      "gaze": 0.65, "mouth": [0, 8, -1.5], "jawAngle": 0.52, "jawMs": 260, "jawRest": { "angle": 0.025, "calm": 0.86 }, "glow": 0.5, "roarSpeed": 1.25, "roarFrom": 1.2, "roarDrop": 25, "headLift": 340,
+      "gaze": 0.65, "mouth": [0, 8, -1.5], "jawAngle": 0.52, "jawMs": 260, "jawRest": { "angle": 0.025, "calm": 0.86 },
+      "life": {
+        "eyes": { "across": 2.6, "up": 1.86, "ms": 60, "sun": [-360, 640, 750] },
+        "blink": { "firstMs": 1300, "everyMs": [2500, 5800], "ms": [74, 39, 144], "twice": 0.15, "squint": 0.18 },
+        "dart": { "everyMs": [320, 1100], "size": 0.09 },
+        "pupil": { "rest": 0.45, "fire": 0, "touch": 1, "ms": 130 },
+        "breath": { "ms": [3250, 4780], "inhale": 0.39, "liftPx": 6, "settleMs": 200 },
+        "flinch": { "ms": 420, "px": 14, "headPx": 75 },
+        "atPlayer": { "chance": 0.4, "look": [230, 640, 1000] }
+      }, "glow": 0.5, "roarSpeed": 1.25, "roarFrom": 1.2, "roarDrop": 25, "headLift": 340,
       "rim": { "color": "#5f8cff", "power": 0.42, "sharp": 3.2, "from": [0.35, 0.9, 0.1] },
       "under": { "color": "#ff7034", "power": 0.3, "breath": 1.0, "from": [0.25, -1, 0.25] },
       "sails": { "thin": 0.42, "vein": 0.82, "glow": [0, 0.012], "tint": "#ff2a12", "shine": 0.55, "frontZ": 20, "atlas": [0.5, 0.8333, 1] },
