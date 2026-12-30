@@ -57,7 +57,7 @@ export class Hatchling extends Group {
       const skin = (m.material as MeshStandardMaterial).clone(); // without the big dragon's head lift
       m.material = skin;
       this.skins.push(skin);
-      if (isSails(m)) { this.sails = m; translucent(skin); }
+      if (isSails(m)) { this.sails = m; translucent(skin, H.baby.sails); }
       silhouette(skin, isSails(m) ? 'baby-sails' : 'baby');
     });
     this.body.add(model);

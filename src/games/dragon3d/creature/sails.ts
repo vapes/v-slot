@@ -1,4 +1,4 @@
-import { BufferAttribute, Color, FrontSide, type MeshStandardMaterial, type Object3D, SkinnedMesh } from 'three';
+import { BufferAttribute, Color, DoubleSide, FrontSide, type MeshStandardMaterial, type Object3D, SkinnedMesh } from 'three';
 import { scene3d } from '../config';
 
 const { sails } = scene3d.dragon;
@@ -27,6 +27,7 @@ export function cutSails(scene: Object3D): void {
   geometry.setIndex(new BufferAttribute(new Indices(skin), 1));
   cut.setIndex(new BufferAttribute(new Indices(thin), 1));
   const material = (body.material as MeshStandardMaterial).clone();
+  material.side = DoubleSide; // said here: the big dragon and the babies share the material this one is cloned from
   material.transparent = true;
   material.forceSinglePass = true; // a sheet: no second pass for its back
   (body.material as MeshStandardMaterial).side = FrontSide; // a closed body: its inside is never seen
@@ -42,12 +43,12 @@ export function cutSails(scene: Object3D): void {
 
 export const isSails = (o: Object3D): boolean => o.name === 'sails';
 
-/** Thin skin (bright in the glow map) lets the world through, veins and finger bones hardly. */
-export function translucent(material: MeshStandardMaterial): void {
+/** Thin skin (bright in the glow map) lets the world through, veins and finger bones hardly; `thin` / `vein` = how solid they are. */
+export function translucent(material: MeshStandardMaterial, { thin, vein }: { thin: number; vein: number } = sails): void {
   const before = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer);
-    shader.uniforms.sailAlpha = { value: [sails.thin, sails.vein] };
+    shader.uniforms.sailAlpha = { value: [thin, vein] };
     shader.uniforms.tint = { value: new Color(sails.tint).multiplyScalar(sails.shine) };
     shader.fragmentShader = `uniform float sailAlpha[2]; uniform vec3 tint;\n${shader.fragmentShader}`.replace('#include <opaque_fragment>', `
       float thinSkin = smoothstep(${sails.glow[0].toFixed(3)}, ${sails.glow[1].toFixed(3)}, texture2D(emissiveMap, vEmissiveMapUv).r);

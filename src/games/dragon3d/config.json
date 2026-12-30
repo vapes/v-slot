@@ -63,7 +63,7 @@
     "hatch": {
       "lift": 420, "staggerMs": 750, "crackMs": 1300, "jolts": 3, "hatchMs": 1000, "holdMs": 800, "fast": 0.45,
       "fieldLight": 0.4, "number": 42, "numberAt": [0, -30], "wings": 1.6,
-      "baby": { "x": 0, "y": -30, "z": 6, "fromY": -40, "scale": 1.75, "head": 1.7 },
+      "baby": { "sails": { "thin": 0.72, "vein": 0.95 }, "x": 0, "y": -30, "z": 6, "fromY": -40, "scale": 1.75, "head": 1.7 },
       "escape": { "ms": 1150, "stagger": 170, "hop": 30, "x": 800 }
     },
     "victory": { "target": [445, 95, 420], "swing": [130, 45], "beat": 1.7, "size": 125, "spread": 0.2, "clear": 90 },
