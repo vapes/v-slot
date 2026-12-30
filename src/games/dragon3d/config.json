@@ -37,6 +37,7 @@
       "gaze": 0.65, "mouth": [0, 8, -1.5], "jawAngle": 0.52, "jawMs": 260, "glow": 0.5, "roarSpeed": 1.25, "roarFrom": 1.2, "roarDrop": 25, "headLift": 340,
       "rim": { "color": "#5f8cff", "power": 0.6, "sharp": 3.2, "from": [0.35, 0.9, 0.1] },
       "under": { "color": "#ffa030", "power": 0.75, "breath": 1.0, "from": [0.25, -1, 0.25] },
+      "sails": { "thin": 0.42, "vein": 0.82, "glow": [0, 0.012], "tint": "#ff2a12", "shine": 0.55, "frontZ": 20, "atlas": [0.5, 0.8333, 1] },
       "grip": {"paws": [[213, 189, 45], [317, 189, 45]], "hand": [0.1, 0.6, 0.8], "curl": [0.1, 0.35], "elbow": [1, 0.25, -0.3], "ease": 0.12, "stretch": 1.4}
     },
     "fire": { "particles": 520, "rate": 260, "size": 110, "life": 0.75, "spread": 0.2, "reach": 0.6, "light": 420 },

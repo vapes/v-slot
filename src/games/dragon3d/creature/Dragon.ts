@@ -5,6 +5,7 @@ import {
 import { scene3d } from '../config';
 import { aimChain } from './aim';
 import type { Pose } from './flight';
+import { isSails, orderSails, translucent } from './sails';
 import { silhouette } from './silhouette';
 import { skinLight } from './skinLight';
 import { liftHead, towardsPlayer } from './headLift';
@@ -31,8 +32,10 @@ export class Dragon {
   private jaw: Bone;
   private head: Bone;
   private skin: MeshStandardMaterial;
+  /** The wing membranes, see-through. */
+  private sails: SkinnedMesh;
   /** Golden light from below; brighter while it breathes fire. */
-  private under: { value: number };
+  private under: { value: number }[];
   private look = new Vector3();
   private lookGoal = new Vector3();
   private aim = 0;
@@ -59,18 +62,23 @@ export class Dragon {
     this.head = bone('head1');
     this.jaw = bone('ago1');
     this.chain = [{ bone: bone('neck1'), share: 0.22 }, { bone: bone('neck2'), share: 0.35 }, { bone: this.head, share: 0.85 }];
-    let body: SkinnedMesh | undefined;
+    let body: SkinnedMesh | undefined, sails: SkinnedMesh | undefined;
     gltf.scene.traverse((o) => {
       const m = o as Mesh;
       if (!m.isMesh) return;
       m.frustumCulled = false;
-      body = m as SkinnedMesh;
+      if (isSails(m)) sails = m as SkinnedMesh;
+      else body = m as SkinnedMesh;
     });
     this.skin = body!.material as MeshStandardMaterial;
+    this.sails = sails!;
     this.lift = liftHead(body!, new Map(this.chain.map(({ bone: b }, i) => [b, [0.3, 0.7, 1][i]])));
-    this.under = skinLight(this.skin);
-    silhouette(this.skin, 'dragon');
-    this.skin.envMapIntensity = 0.55;
+    translucent(this.thin);
+    this.under = [this.skin, this.thin].map((skin, i) => {
+      silhouette(skin, i ? 'dragon-sails' : 'dragon');
+      skin.envMapIntensity = 0.55;
+      return skinLight(skin);
+    });
     this.group.add(gltf.scene);
     this.grip = new PawGrip(gltf.scene);
     this.group.scale.setScalar(d.scale);
@@ -87,6 +95,8 @@ export class Dragon {
     this.lookGoal.set(d.x + 220, -420, 500);
     this.look.copy(this.lookGoal);
   }
+
+  private get thin(): MeshStandardMaterial { return this.sails.material as MeshStandardMaterial; }
 
   play(name: Clip, fade = 0.35): void {
     if (this.current === name && name !== 'roar') return;
@@ -149,6 +159,7 @@ export class Dragon {
     this.group.position.set(x, -y, z);
     this.group.rotation.set(pitch, yaw, roll ?? 0, 'YXZ');
     this.group.scale.setScalar(scale);
+    orderSails(this.sails, z);
     this.lift.value += ((this.pose ? 0 : d.headLift) - this.lift.value) * Math.min(1, dt * 0.2);
     this.grip.update(dt, !this.pose);
     aimChain(this.chain, this.look, this.aim);
@@ -163,8 +174,8 @@ export class Dragon {
       b.onHit = undefined;
     }
     if (b && blowing) this.fire.jet(this.mouth(), this.look, b.power, dt, b.shape);
-    this.skin.emissiveIntensity = d.glow * (0.8 + 0.2 * Math.sin(this.time * 2.3)) + this.fire.glow * 0.8;
-    this.under.value = d.under.power + this.fire.glow * d.under.breath;
+    this.skin.emissiveIntensity = this.thin.emissiveIntensity = d.glow * (0.8 + 0.2 * Math.sin(this.time * 2.3)) + this.fire.glow * 0.8;
+    for (const u of this.under) u.value = d.under.power + this.fire.glow * d.under.breath;
   }
 
   /** Small procedural drift, so the idle loop never looks looped. */

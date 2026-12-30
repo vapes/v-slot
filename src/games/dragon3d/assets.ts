@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { assetUrl, cellSymbol, cellValue, trackProgress } from '@/engine/headless';
 import { config, scene3d } from './config';
+import { cutSails } from './creature/sails';
 
 export interface DragonModel { scene: Object3D; animations: AnimationClip[] }
 
@@ -48,6 +49,7 @@ export async function loadAssets(anisotropy: number, onProgress: (value: number)
     load('symbols/_wall.jpg').then((t) => { wall = t; }),
     ...(Object.keys(ART) as (keyof typeof ART)[]).map(loadArt),
   ]);
+  cutSails(gltf.scene);
   model = gltf;
 }
 

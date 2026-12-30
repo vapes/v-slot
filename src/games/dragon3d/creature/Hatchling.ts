@@ -7,10 +7,12 @@ import { scene3d } from '../config';
 import { clamp01, easeOutBack } from '../gl/Timeline';
 import type { Pose } from './flight';
 import { EGG, eggShell } from './eggShell';
+import { isSails, orderSails, translucent } from './sails';
 import { silhouette } from './silhouette';
 
 const H = scene3d.hatch;
 const WING_BEAT = 1.7;
+const AT = new Vector3();
 let shell: ReturnType<typeof eggShell> | undefined;
 
 /** One 3D egg with a baby dragon inside: a small copy of the big one with a baby's big head. */
@@ -21,7 +23,8 @@ export class Hatchling extends Group {
   private core = new Mesh(new SphereGeometry(1, 20, 14), new MeshBasicMaterial({ color: 0xffa030, toneMapped: false, transparent: true }));
   /** The baby itself: leaves the egg and flies on its own (SkyChase). */
   readonly body = new Group();
-  private skin: MeshStandardMaterial;
+  private skins: MeshStandardMaterial[] = [];
+  private sails: Object3D | undefined;
   private head: Object3D | undefined;
   private mixer: AnimationMixer;
   private wings: AnimationAction;
@@ -47,14 +50,16 @@ export class Hatchling extends Group {
 
     const { scene, animations } = dragonModel();
     const model = clone(scene);
-    let skin: MeshStandardMaterial | undefined;
     model.traverse((o) => {
       if (o.name.startsWith('head1')) this.head = o;
       const m = o as Mesh;
-      if (m.isMesh) m.material = skin = (m.material as MeshStandardMaterial).clone(); // without the big dragon's head lift
+      if (!m.isMesh) return;
+      const skin = (m.material as MeshStandardMaterial).clone(); // without the big dragon's head lift
+      m.material = skin;
+      this.skins.push(skin);
+      if (isSails(m)) { this.sails = m; translucent(skin); }
+      silhouette(skin, isSails(m) ? 'baby-sails' : 'baby');
     });
-    this.skin = skin!;
-    silhouette(this.skin, 'baby');
     this.body.add(model);
     this.body.visible = false;
     this.mixer = new AnimationMixer(model);
@@ -122,6 +127,7 @@ export class Hatchling extends Group {
   update(dt: number): void {
     if (!this.body.visible) return;
     this.mixer.update(dt / 60);
+    if (this.sails) orderSails(this.sails, this.whereIs(AT).z);
     this.head?.scale.setScalar(H.baby.head);
   }
 
@@ -129,7 +135,7 @@ export class Hatchling extends Group {
     this.removeFromParent();
     this.body.removeFromParent();
     this.shellMat.dispose();
-    this.skin.dispose();
+    for (const s of this.skins) s.dispose();
     this.core.geometry.dispose();
     this.core.material.dispose();
     this.mixer.stopAllAction();

@@ -15,7 +15,8 @@ export function silhouette(skin: MeshStandardMaterial, key: string): void {
     shader.fragmentShader = `uniform vec3 farColor;\n${shader.fragmentShader}`.replace(
       '#include <tonemapping_fragment>',
       `#include <tonemapping_fragment>
-      gl_FragColor.rgb = mix(gl_FragColor.rgb, farColor, smoothstep(${from.toFixed(1)}, ${to.toFixed(1)}, vViewPosition.z));`,
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, farColor, smoothstep(${from.toFixed(1)}, ${to.toFixed(1)}, vViewPosition.z));
+      gl_FragColor.a = mix(gl_FragColor.a, 1.0, smoothstep(${from.toFixed(1)}, ${to.toFixed(1)}, vViewPosition.z)); // the wings too`,
     );
   };
   skin.customProgramCacheKey = () => `silhouette-${key}`;
