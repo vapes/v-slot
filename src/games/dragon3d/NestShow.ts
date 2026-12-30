@@ -5,7 +5,7 @@ import type { DragonDirector } from './creature/DragonDirector';
 import { outOfSight, type Pose } from './creature/flight';
 import type { SkyChase } from './creature/SkyChase';
 import type { FireBreath } from './creature/FireBreath';
-import { easeInOut, Timeline } from './gl/Timeline';
+import { clamp01, easeInOut, Timeline } from './gl/Timeline';
 import { view } from './gl/view';
 import type { Brood } from './HatchShow';
 import type { ReelFrame } from './reels/ReelFrame';
@@ -74,9 +74,14 @@ export class NestShow {
     reels.update(0); // everything in its cell: that is where the treasures fly to
     const ms = N.loot.ms * k;
     this.shatter.loot(reels.field, ms, at => fire.burst(at.clone().setZ(24), 3, 34, 46));
-    await this.time.run(ms, (p) => { if (p > 0.5) frame.separators = true; });
+    const { cols } = config.grid;
+    await this.time.run(ms, (p) => {
+      if (p > 0.5) frame.separators = true;
+      // the same dark stone as in the base game comes back behind every reel that is complete
+      for (let i = 0; i < cols; i++) reels.wall.solid(clamp01((p - N.loot.each - ((1 - N.loot.each) * (i + 0.6)) / cols) * 8), i);
+    });
+    reels.wall.solid(1);
     this.shatter.reset();
-    frame.mend(); // the free spins run on the same dark stone as the base game
   }
 
   async outro(total: number, baseGrid: string[][], fast: boolean): Promise<void> {
@@ -110,9 +115,9 @@ export class NestShow {
     reels.clearSticky();
     reels.snapTo(grid);
     reels.doors = 0;
+    reels.wall.solid(1);
     await this.time.run(ms, (p) => { reels.doors = easeInOut(p); });
     frame.separators = true;
-    frame.mend();
     this.tremble = 0.5;
     for (const y of [-150, -50, 50, 150]) fire.burst(new Vector3(CENTER.x, CENTER.y + y, 24), 5, 60, 40);
   }
@@ -120,8 +125,9 @@ export class NestShow {
   private pace(fast: boolean): number { return fast ? Math.max(config.featureTiming.fastFactor, S.minFast) : 1; }
 
   private smash(): void {
-    const { frame, fire } = this.p;
-    frame.smash();
+    const { reels, frame, fire } = this.p;
+    reels.wall.solid(0);
+    frame.separators = false;
     this.tremble = 1.6;
     fire.burst(CENTER, 70, 190, 300);
   }
@@ -129,7 +135,7 @@ export class NestShow {
   update(dt: number): void {
     this.time.update(dt);
     this.shatter.update(dt);
-    this.p.world.hole = this.p.frame.open;
+    this.p.world.hole = this.p.reels.open;
     this.tremble *= 0.9 ** dt;
     const a = this.tremble > 0.02 ? this.tremble * 7 : 0;
     this.p.field.position.set((Math.random() - 0.5) * a, (Math.random() - 0.5) * a, 0);

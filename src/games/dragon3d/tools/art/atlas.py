@@ -3,19 +3,21 @@
   art/atlas/symbols.png, letters.png  → public/games/dragon3d/symbols/<id>.webp   (3x the reel cell, transparent)
   art/atlas/wild.png                  → symbols/wild.webp: the ring (in place of the dragon's head on the symbol sheet)
   art/atlas/controls.png              → public/games/dragon3d/ui/<name>.webp      (button bases, icons, coin, wide buttons)
-  (drawn here)                        → symbols/_cell.jpg  the dark stone behind every symbol
+  (drawn here)                        → symbols/_wall.jpg  the dark stone wall behind the symbols
 
 Sprites are found as connected shapes, so one that crosses its cell border a little is still cut whole.
-Run by `npm run dragon3d:art`. Requires opencv-python-headless + numpy.
+Run by `npm run dragon3d:art`. Requires opencv-python-headless + numpy + scipy.
 """
 from pathlib import Path
 import cv2
 import numpy as np
+from scipy.spatial import cKDTree
 
 ROOT = Path(__file__).resolve().parents[5]
 SRC = ROOT / 'src/games/dragon3d/art/atlas'
 OUT = ROOT / 'public/games/dragon3d'
 CELL = (357, 264)      # 119 x 88 game px, 3x
+WALL = (1086, 1015)    # opening of the frame (config.json, scene3d.frame.opening), 2.2x
 TREASURE_FIT = (0.96, 0.94)   # share of the cell a treasure may fill
 LETTER_SCALE = 0.53    # one scale for all letters keeps their strokes equal
 ICON_BOX = 256
@@ -81,20 +83,20 @@ def symbols():
         save(OUT / f'symbols/{name}.webp', centred(scale(s, s.shape[1] * LETTER_SCALE, s.shape[0] * LETTER_SCALE), CELL))
 
 
-def cell():
-    """Quiet cracked stone, almost black purple, a little lighter in the middle."""
-    w, h = CELL
+def wall():
+    """Quiet cracked stone, almost black purple, for the whole opening of the frame; it sinks into shadow at the frame."""
+    w, h = WALL
     rng = np.random.default_rng(7)
     yy, xx = np.mgrid[:h, :w].astype(np.float32)
     warp = [cv2.GaussianBlur(rng.standard_normal((h, w)).astype(np.float32), (0, 0), 9) * 60 for _ in range(2)]
-    pts = np.stack([rng.uniform(-30, w + 30, 46), rng.uniform(-30, h + 30, 46)], 1)
-    d = np.sort(np.hypot(xx[..., None] + warp[0][..., None] - pts[:, 0], yy[..., None] + warp[1][..., None] - pts[:, 1]), axis=2)
-    crack = np.exp(-(d[..., 1] - d[..., 0]) / 2.2)
-    edge = np.exp(-np.abs(d[..., 1] - d[..., 0] - 5) / 3)
-    stone = cv2.GaussianBlur(rng.standard_normal((h, w)).astype(np.float32), (0, 0), 1.2)
-    glow = np.exp(-(((xx - w / 2) / (w * 0.42)) ** 2 + ((yy - h / 2) / (h * 0.46)) ** 2))
-    light = 0.62 + 0.75 * glow + stone * 0.10 - crack * 0.42 + edge * 0.10
-    save(OUT / 'symbols/_cell.jpg', light[..., None] * np.array([44, 17, 33], np.float32))
+    pts = np.stack([rng.uniform(-40, w + 40, 620), rng.uniform(-40, h + 40, 620)], 1)
+    d = cKDTree(pts).query(np.stack([xx + warp[0], yy + warp[1]], -1), k=2)[0].astype(np.float32)
+    gap = d[..., 1] - d[..., 0]
+    grain = cv2.GaussianBlur(rng.standard_normal((h, w)).astype(np.float32), (0, 0), 1.2)
+    blotch = cv2.GaussianBlur(rng.standard_normal((h, w)).astype(np.float32), (0, 0), 60) * 60
+    border = np.minimum(np.minimum(xx, w - xx), np.minimum(yy, h - yy))
+    light = (1.05 + 0.10 * blotch + 0.10 * grain - 0.42 * np.exp(-gap / 2.2) + 0.10 * np.exp(-np.abs(gap - 5) / 3)) * (1 - 0.6 * np.exp(-border / 34))
+    save(OUT / 'symbols/_wall.jpg', light[..., None] * np.array([44, 17, 33], np.float32))
 
 
 def controls():
@@ -134,5 +136,5 @@ def controls():
 
 
 symbols()
-cell()
+wall()
 controls()

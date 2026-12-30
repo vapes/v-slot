@@ -38,6 +38,7 @@ export class Shatter {
 
   explode(tiles: Tile[]): void {
     this.take(tiles, 'explode');
+    tiles.forEach((t, i) => t.carve(Math.floor(i / config.grid.rows), i % config.grid.rows));
     for (const { p } of this.tiles) this.blast(p, 1);
     this.stones = Array.from({ length: S.splinters }, () => {
       const p = piece(CX + rnd(config.reelAreaWidth / 2), CY + rnd(config.reelAreaHeight / 2), rnd(20));
@@ -53,10 +54,9 @@ export class Shatter {
     this.gather(tiles, 'loot', ms);
     this.onLand = onLand;
     const rows = config.grid.rows, all = Math.max(1, tiles.length - 1);
-    this.tiles.forEach(({ tile, p }, i) => {
+    this.tiles.forEach(({ p }, i) => {
       const reel = Math.floor(i / rows), row = i % rows;
       p.delay = ((reel * rows + (rows - 1 - row)) / all) * (1 - L.each);
-      tile.solid = 0;
     });
   }
 
@@ -82,7 +82,7 @@ export class Shatter {
   reset(): void {
     for (const { tile, p } of this.tiles) {
       tile.loose = false;
-      tile.solid = 1;
+      tile.bare();
       tile.visible = true;
       tile.position.x = p.home.x; // the reel sets everything else
     }
@@ -99,6 +99,7 @@ export class Shatter {
     this.landed.clear();
     this.tiles = tiles.map((tile) => {
       tile.loose = true;
+      tile.bare();
       const p = piece(tile.position.x, tile.position.y, tile.position.z);
       p.rot.copy(tile.rotation);
       return { tile, p };
@@ -154,7 +155,6 @@ export class Shatter {
     p.rot.set(p.spin.x * (1 - k) * 3, p.spin.y * (1 - k) * 3, p.spin.z * (1 - k) * 2);
     p.size = t <= 0 && out ? 0 : L.small + (1 - L.small) * k;
     if (!out && t >= 1) p.size = 0;
-    tile.solid = out ? clamp01((t - 0.8) / 0.2) : clamp01(1 - t * 5);
     if (!out || t < 0.9 || this.landed.has(tile)) return;
     this.landed.add(tile);
     this.onLand(p.home);

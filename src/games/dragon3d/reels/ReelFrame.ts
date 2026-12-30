@@ -1,61 +1,25 @@
-import { type BufferGeometry, CapsuleGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from 'three';
+import { type BufferGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { artTexture } from '../assets';
 import { config, scene3d, SKIN_SCALE } from '../config';
 import { gold, paintedGold } from '../gl/materials';
+import { OPENING, xAt, yAt } from './window';
 
-const X = config.reelOffsetX, Y = config.reelOffsetY!, W = config.reelAreaWidth - config.symbol.gap, H = config.reelAreaHeight - config.symbol.gap;
+const X = config.reelOffsetX;
 const { z: Z, y: TOP, light } = scene3d.frame;
-/** The dark wall behind the reels. */
-const WELL_Z = -58;
+/** The separators lie on the wall: symbols and the rings around winners pass over them. */
+const BARS_Z = scene3d.reels.wallZ + 2;
 
-/** How fast the wall is back after `mend`, frames. */
-const MEND = 24;
-
-/** The painted dragon frame as relief (it catches the light of the fire) over its own shadow, drum separators and the dark well behind the reels. Once the gates are broken it is a frame with a hole: the scenery shows through. */
+/** The painted dragon frame as relief (it catches the light of the fire) over its own shadow, and the drum separators. The wall behind the symbols is reels/StoneWall. */
 export class ReelFrame {
   readonly group = new Group();
-  private back: Mesh<PlaneGeometry, MeshStandardMaterial>;
-  private bars: Mesh;
-  /** How solid the wall behind the reels is, 0..1. */
-  private wall = 1;
-  private broken = false;
+  private bars = buildFrame(this.group);
 
-  constructor() {
-    const { back, bars } = buildFrame(this.group);
-    this.back = back;
-    this.bars = bars;
-  }
-
-  /** The gates burst: wall and drum separators are gone. */
-  smash(): void {
-    this.broken = true;
-    this.wall = 0;
-    this.separators = false;
-  }
-
-  /** The wall is back (the reels cover the hole by now). */
-  mend(): void { this.broken = false; }
-
-  /** One can look through it. */
-  get open(): boolean { return this.wall < 1; }
-
-  /** Drum separators come back together with the reels. */
+  /** Drum separators: gone with the broken gates, back together with the reels. */
   set separators(on: boolean) { this.bars.visible = on; }
-
-  update(dt: number): void {
-    if (!this.broken) this.wall = Math.min(1, this.wall + dt / MEND);
-    this.back.visible = this.wall > 0;
-    this.back.material.opacity = this.wall;
-    this.back.material.transparent = this.open;
-  }
 }
 
-function buildFrame(g: Group): { back: Mesh<PlaneGeometry, MeshStandardMaterial>; bars: Mesh } {
-  const back = new Mesh(new PlaneGeometry(W + 10, H + 10), new MeshStandardMaterial({ color: 0x0b0409, roughness: 0.9 }));
-  back.position.set(X + W / 2, -(Y + H / 2), WELL_Z);
-  back.renderOrder = -3;
-
+function buildFrame(g: Group): Mesh {
   const map = artTexture('frame');
   const img = map.image as HTMLImageElement;
   const w = img.width * SKIN_SCALE, h = img.height * SKIN_SCALE;
@@ -74,10 +38,11 @@ function buildFrame(g: Group): { back: Mesh<PlaneGeometry, MeshStandardMaterial>
   art.renderOrder = 2;
 
   const bars: BufferGeometry[] = [];
+  const top = yAt(OPENING.y, BARS_Z), bottom = yAt(OPENING.y + OPENING.h, BARS_Z);
   for (let i = 1; i < config.grid.cols; i++) {
-    bars.push(new CapsuleGeometry(1.2, H - 8, 4, 8).translate(X + i * config.reelWidth - config.symbol.gap / 2, -(Y + H / 2), 1));
+    bars.push(new CylinderGeometry(1.25, 1.25, top - bottom, 8).translate(xAt(X + i * config.reelWidth - config.symbol.gap / 2, BARS_Z), (top + bottom) / 2, BARS_Z));
   }
   const separators = new Mesh(mergeGeometries(bars), gold);
-  g.add(back, separators, shadow, art);
-  return { back, bars: separators };
+  g.add(separators, shadow, art);
+  return separators;
 }

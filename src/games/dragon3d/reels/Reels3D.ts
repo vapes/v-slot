@@ -5,6 +5,7 @@ import {
 import { config, scene3d } from '../config';
 import { FlameBorder } from './FlameBorder';
 import { Reel3D } from './Reel3D';
+import { StoneWall } from './StoneWall';
 import { TeaseFX } from './TeaseFX';
 import { Tile } from './Tile';
 
@@ -14,11 +15,13 @@ const COLS = config.grid.cols;
 /** The four drums: spins, anticipation, win highlighting and the sticky wilds of the nest. */
 export class Reels3D implements ReelsPort {
   readonly group = new Group();
+  readonly wall = new StoneWall();
   private reels: Reel3D[] = [];
   private tease = new TeaseFX();
   private director: AnticipationDirector;
   private pending = new Map<number, { timer: ReturnType<typeof setTimeout>; start: () => void }>();
   private spinning = false;
+  private ajar = false;
   private stopped = 0;
   private turbo = false;
   private onAllStopped: (() => void) | null = null;
@@ -31,6 +34,7 @@ export class Reels3D implements ReelsPort {
     for (let i = 0; i < COLS; i++) {
       const reel = new Reel3D(i, pick);
       this.reels.push(reel);
+      reel.group.add(this.wall.panels[i]);
       this.group.add(reel.group);
     }
     this.director = new AnticipationDirector(config, this.reels, this.tease);
@@ -124,12 +128,19 @@ export class Reels3D implements ReelsPort {
 
   /** The two halves of the field as the leaves of a lift door: 0 = wide open (behind the frame), 1 = shut. */
   set doors(p: number) {
-    const way = (config.reelAreaWidth / 2) * (1 - p);
+    const way = config.canvas.width / 2 * (1 - p);
+    this.ajar = p < 1;
     this.reels.forEach((r, i) => { r.aside = i < COLS / 2 ? -way : way; });
   }
 
+  /** The scenery is seen past the wall. */
+  get open(): boolean { return this.ajar || this.wall.open; }
+
   /** Light of the whole field (until clearWins). */
-  set light(v: number) { this.eachCell((t) => { t.light = v; }); }
+  set light(v: number) {
+    this.wall.light = v;
+    this.eachCell((t) => { t.light = v; });
+  }
 
   // ── wins ──
   showWins(result: SpinResult, cycleMs = 1500): void { this.highlight(result.wins, t => t.startWin(cycleMs)); }
@@ -137,14 +148,15 @@ export class Reels3D implements ReelsPort {
   showWinLine(win: WinResult, cycleMs = 1500): void { this.highlight([win], t => t.startWin(cycleMs)); }
 
   clearWins(): void {
-    this.eachCell((t) => { t.stopWin(); t.light = 1; });
+    this.eachCell(t => t.stopWin());
+    this.light = 1;
     this.sticky.forEach(s => s.tile.stopWin());
   }
 
   /** Dims the field (until clearWins) and takes the symbols of some cells off it. */
   shade(taken: [number, number][], light: number): void {
+    this.light = light;
     this.eachCell((t, reel, row) => {
-      t.light = light;
       if (taken.some(([c, r]) => c === reel && r === row)) t.hollow();
     });
   }
@@ -152,6 +164,7 @@ export class Reels3D implements ReelsPort {
   private highlight(wins: WinResult[], decorate: (t: Tile) => void): void {
     if (!wins.length) return;
     const won = new Set(wins.flatMap(w => w.positions.map(([r, row]) => `${r},${row}`)));
+    this.wall.light = scene3d.reels.loserLight;
     this.eachCell((tile, r, row) => {
       const hit = won.has(`${r},${row}`);
       tile.light = hit ? 1 : scene3d.reels.loserLight;
@@ -171,6 +184,7 @@ export class Reels3D implements ReelsPort {
   // ── sticky wilds (Dragon's Nest) ──
   addSticky(c: StickyCell): void {
     const tile = new Tile(c.symbol);
+    tile.carve(c.reel, c.row); // symbols scroll by behind it
     tile.name = `${c.reel},${c.row}`;
     tile.stripY = c.row * config.cellHeight;
     tile.position.x = config.reelOffsetX + c.reel * config.reelWidth + config.symbol.width / 2;

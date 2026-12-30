@@ -28,7 +28,7 @@
     "scenery": {
       "top": 165,
       "height": 1200, "near": 30, "sway": [1.1, 0.5, 1.4] },
-    "frame": { "y": 360, "z": 9, "light": 0.95 },
+    "frame": { "y": 360, "z": 9, "light": 0.95, "opening": { "x": 23.5, "y": 234.5, "w": 493.5, "h": 461.5 } },
     "embers": 90,
     "winCoins": 180,
     "multiplier": { "size": 0.44, "y": 0.77, "outline": 0.22, "word": [0.6, 0.68] },
@@ -71,7 +71,7 @@
       "comeback": [[540, -230, -1700, 4.5, 1, 0.1], [455, 70, -480, 6, 0.7, 0.1], [480, 260, 90, 7, -0.5, 0.3], [400, 470, 360, 7.6, -1.7, 0.4], [275, 590, 90, 7, -3.14, 0.35], [250, 540, -290, 6, -4.6, 0], [285, 575, -330, 6, -6.1, -0.15]],
       "climb": [[215, 480, -300, 8, -5.8, -0.4]]
     },
-    "reels": { "drumRadius": 620, "tileDepth": 9, "relief": 1.5, "selfLight": 0.72, "loserLight": 0.38, "stickyLift": 7, "flameLift": 130 },
+    "reels": { "drumRadius": 620, "tileDepth": 9, "wallZ": -58, "relief": 1.5, "selfLight": 0.72, "loserLight": 0.38, "stickyLift": 7, "flameLift": 130 },
     "breath": { "sweepMs": 1500, "reachMs": 260, "holdMs": 550, "fast": 0.4, "sparks": 18 },
     "loadWeights": { "dragon": 70, "scene": 14, "sprites": 16 },
     "buttons": { "icon": { "round": 0.66, "step": 0.66, "hero": 0.66 }, "off": 0.38 }

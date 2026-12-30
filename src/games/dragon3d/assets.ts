@@ -16,7 +16,7 @@ const UI = [
 ] as const;
 export type UiSprite = typeof UI[number];
 const ui = new Map<UiSprite, Texture>();
-let cell: Texture | null = null;
+let wall: Texture | null = null;
 const art = new Map<keyof typeof ART, Texture>();
 let model: DragonModel | null = null;
 
@@ -45,7 +45,7 @@ export async function loadAssets(anisotropy: number, onProgress: (value: number)
       .then((g) => { track('dragon'); return g; }),
     ...config.symbolIds.map(async (id) => { symbols.set(id, await load(`symbols/${id}.webp`)); }),
     ...UI.map(async (name) => { ui.set(name, await load(`ui/${name}.webp`)); }),
-    load('symbols/_cell.jpg').then((t) => { cell = t; }),
+    load('symbols/_wall.jpg').then((t) => { wall = t; }),
     ...(Object.keys(ART) as (keyof typeof ART)[]).map(loadArt),
   ]);
   model = gltf;
@@ -100,10 +100,10 @@ function withMultiplier(plain: Texture, by: number): Texture {
   return tex;
 }
 
-/** The stone behind every symbol. */
-export function cellTexture(): Texture {
-  if (!cell) throw new Error('no art for the reel cell');
-  return cell;
+/** The stone wall behind the symbols, one picture for the whole opening of the frame. */
+export function wallTexture(): Texture {
+  if (!wall) throw new Error('no art for the wall behind the reels');
+  return wall;
 }
 
 export function uiTexture(name: UiSprite): Texture {

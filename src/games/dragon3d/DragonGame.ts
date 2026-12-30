@@ -164,7 +164,7 @@ export class DragonGame {
 
   start(): void {
     const { controls, winBox } = this;
-    const parts = [this.reels, controls, winBox, this.text, this.frame, this.heatBar, this.meter, this.celebration];
+    const parts = [this.reels, controls, winBox, this.text, this.heatBar, this.meter, this.celebration];
     this.stage.start((dt) => {
       this.fire.update(dt);
       this.sky.update(dt);

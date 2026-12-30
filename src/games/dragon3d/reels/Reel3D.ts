@@ -81,6 +81,8 @@ export class Reel3D {
   update(dt: number): void {
     this.step(dt);
     for (const t of this.tiles) t.place(this.offset, dt);
+    // at rest nothing peeps out from under the frame
+    this.tiles[0].visible = this.tiles[ROWS + 1].visible = this.state !== 'idle';
   }
 
   private startBlur(): void {

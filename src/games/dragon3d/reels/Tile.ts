@@ -1,33 +1,31 @@
 import {
-  BoxGeometry, ExtrudeGeometry, Mesh, MeshLambertMaterial, type MeshLambertMaterialParameters, Object3D, Path, Plane, PlaneGeometry, Vector3,
+  BoxGeometry, ExtrudeGeometry, Mesh, MeshLambertMaterial, type MeshLambertMaterialParameters, Object3D, Path, PlaneGeometry,
 } from 'three';
 import type { LandingConfig } from '@/engine/headless';
 import { config, scene3d } from '../config';
 import { glowGold } from '../gl/materials';
 import { rect, roundRectPath } from '../gl/shapes';
-import { cellTexture, symbolTexture } from '../assets';
+import { symbolTexture, wallTexture } from '../assets';
+import { OPENING, WINDOW } from './window';
 
 const { width: SW, height: SH } = config.symbol;
-const TOP = config.reelOffsetY!, LEFT = config.reelOffsetX;
-/** The painted frame hides this much beside the reels, px. */
-const EDGE = 5;
+const TOP = config.reelOffsetY!;
 const { tileDepth: DEPTH, drumRadius: R } = scene3d.reels;
 
-/** The reel window: tiles moving past the frame are cut off here (popped-out winners are not). */
-const WINDOW = [
-  new Plane(new Vector3(0, -1, 0), -TOP), new Plane(new Vector3(0, 1, 0), TOP + config.reelAreaHeight - config.symbol.gap),
-  new Plane(new Vector3(1, 0, 0), EDGE - LEFT), new Plane(new Vector3(-1, 0, 0), LEFT + config.reelAreaWidth - config.symbol.gap + EDGE),
-];
-
-/** Slab whose sides reuse the dark border of the stone picture. */
-const slab = (() => {
+/** Broken out of the wall (reels/StoneWall) at one cell: the front shows its piece of the picture, the sides are dark. */
+function slab(reel: number, row: number): BoxGeometry {
   const g = new BoxGeometry(SW, SH, DEPTH);
   const uv = g.attributes.uv, n = g.attributes.normal;
-  for (let i = 0; i < uv.count; i++) if (n.getZ(i) < 0.5) uv.setXY(i, 0.02, 0.5);
+  const x = config.reelOffsetX + reel * config.reelWidth - OPENING.x, y = TOP + row * config.cellHeight - OPENING.y;
+  for (let i = 0; i < uv.count; i++) {
+    if (n.getZ(i) < 0.5) uv.setXY(i, 0.002, 0.5);
+    else uv.setXY(i, (x + uv.getX(i) * SW) / OPENING.w, 1 - (y + (1 - uv.getY(i)) * SH) / OPENING.h);
+  }
   g.clearGroups();
   g.translate(0, 0, DEPTH / 2);
   return g;
-})();
+}
+const slabs = Array.from({ length: config.grid.cols }, (_, reel) => Array.from({ length: config.grid.rows }, (_r, row) => slab(reel, row)));
 
 const ring = (() => {
   const s = rect(-SW / 2 - 4, -SH / 2 - 4, SW + 8, SH + 8, 9);
@@ -61,16 +59,16 @@ class TileMaterial extends MeshLambertMaterial {
   }
 }
 
-/** One reel cell: a 3D stone slab and the cut-out symbol in front of it. A winner stays in its place: it wears a gold ring and its light pulses. */
+/** One symbol of a reel; the stone behind it is the wall, which stands still (reels/StoneWall). Only a piece that breaks out of the wall or a sticky wild has stone of its own. A winner stays in its place: it wears a gold ring and its light pulses. */
 export class Tile extends Object3D {
   /** Position along the reel strip, px from the top of the window to the top of the cell. */
   stripY = 0;
   symbolId = '';
   /** Torn off its reel: Shatter moves it, place() only keeps the light. */
   loose = false;
-  private stone = new MeshLambertMaterial({ ...SURFACE, map: cellTexture(), emissiveMap: cellTexture() });
+  private stone = new MeshLambertMaterial({ ...SURFACE, map: wallTexture(), emissiveMap: wallTexture() });
   private mat = new TileMaterial({ ...SURFACE, transparent: true, depthWrite: false });
-  private body = new Mesh(slab, this.stone);
+  private body = new Mesh(slabs[0][0], this.stone);
   private art = new Mesh(face, this.mat);
   private ring = new Mesh(ring, glowGold);
   private bright = 1;
@@ -79,7 +77,7 @@ export class Tile extends Object3D {
 
   constructor(id: string) {
     super();
-    this.ring.visible = false;
+    this.ring.visible = this.body.visible = false;
     this.body.renderOrder = -1;
     this.add(this.body, this.art, this.ring);
     this.setSymbol(id);
@@ -95,7 +93,7 @@ export class Tile extends Object3D {
     this.art.visible = true;
   }
 
-  /** The symbol has left its cell (a hatched egg): only the stone stays, until the next setSymbol. */
+  /** The symbol has left its cell (a hatched egg): only the wall is left, until the next setSymbol. */
   hollow(): void {
     this.symbolId = '';
     this.art.visible = false;
@@ -104,12 +102,14 @@ export class Tile extends Object3D {
   /** 1 = lit, less = dimmed loser / spin blur. */
   set light(v: number) { this.bright = v; }
 
-  /** The stone cell: 1 = solid, less = the nest shines through (while the treasures fly), 0 = only the symbol. */
-  set solid(v: number) {
-    this.stone.transparent = v < 1;
-    this.stone.opacity = v;
-    this.body.visible = v > 0;
+  /** Its own piece of the wall, cut out at this cell. */
+  carve(reel: number, row: number): void {
+    this.body.geometry = slabs[reel][row];
+    this.body.visible = true;
   }
+
+  /** Without stone: only the symbol. */
+  bare(): void { this.body.visible = false; }
 
   setWindow(on: boolean): void {
     const planes = on ? WINDOW : null;

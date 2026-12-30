@@ -55,8 +55,8 @@ export class Stage {
       if (ms < FRAME_MS * 0.9) return; // 120 Hz screens: 60 fps is enough
       this.last = now;
       update(Math.min(ms / FRAME_MS, MAX_DT));
+      this.adapt(ms); // before the drawing: a new size empties the canvas, the player would see a blank frame
       this.render();
-      this.adapt(ms);
     });
   }
 
