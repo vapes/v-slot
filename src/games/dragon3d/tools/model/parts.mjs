@@ -61,11 +61,12 @@ export function addPart({ verts, tris }, { t, uv }, [u0, v0, size], side, vertex
   const seen = new Map();
   const corner = (m) => {
     const key = `${t[m]},${uv[m * 2]},${uv[m * 2 + 1]}`;
-    if (!seen.has(key)) seen.set(key, verts.push({ ...vertex(t[m]), uv: [(u0 + uv[m * 2] * size) / 1024, (v0 + uv[m * 2 + 1] * size) / 1024] }) - 1);
+    const v = vertex(t[m]);
+    if (!seen.has(key)) seen.set(key, verts.push({ ...v, n: v.n.map(x => -x), uv: [(u0 + uv[m * 2] * size) / 1024, (v0 + uv[m * 2 + 1] * size) / 1024] }) - 1);
     return seen.get(key);
   };
   for (let m = 0; m < t.length; m += 3) {
     const f = [corner(m), corner(m + 1), corner(m + 2)];
-    tris.push(side < 0 !== flip ? f.reverse() : f);
+    tris.push(side < 0 !== flip ? f : f.reverse()); // outside = front: the game draws only that side
   }
 }

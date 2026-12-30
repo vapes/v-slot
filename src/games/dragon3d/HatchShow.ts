@@ -29,8 +29,16 @@ export class HatchShow {
   readonly group = new Group();
   private time = new Timeline();
   private babies: Hatchling[] = [];
+  /** Never shown, never disposed: keeps the shaders of the babies, built with all the others at the start and not when the first egg cracks. */
+  private sample = new Hatchling(0);
 
-  constructor(private p: { reels: Reels3D; sky: SkyChase; director: DragonDirector; fire: FireBreath }) {}
+  constructor(private p: { reels: Reels3D; sky: SkyChase; director: DragonDirector; fire: FireBreath }) {
+    this.sample.visible = false;
+    this.group.add(this.sample);
+  }
+
+  /** All shaders are built, the sample has done its work. */
+  ready(): void { this.sample.removeFromParent(); }
 
   /** The triggering eggs hatch; their babies are handed over to NestShow.intro, which also shows the sum ("YOU WON N"). */
   async play(cells: [number, number][], spins: number[], fast: boolean): Promise<Brood> {

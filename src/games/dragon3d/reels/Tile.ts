@@ -50,8 +50,9 @@ class TileMaterial extends MeshLambertMaterial {
     super(params);
     this.onBeforeCompile = (shader) => {
       shader.uniforms.uShine = this.shine;
-      shader.fragmentShader = `uniform float uShine;\n${shader.fragmentShader}`.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      shader.fragmentShader = `uniform float uShine;\n${shader.fragmentShader}`.replace('#include <emissivemap_fragment>', `
         #ifdef USE_MAP
+          totalEmissiveRadiance *= sampledDiffuseColor.rgb; // the symbol lights itself: one look into its picture is enough
           float glint = (vMapUv.x + (1.0 - vMapUv.y) * 0.5) / 1.5 - (uShine * 1.6 - 0.3);
           totalEmissiveRadiance += vec3(1.0, 0.93, 0.76) * step(0.0, uShine) * (0.5 * exp(-glint * glint * 130.0) + 0.35 * exp(-pow(glint + 0.14, 2.0) * 900.0));
         #endif`);
@@ -87,8 +88,7 @@ export class Tile extends Object3D {
     if (id === this.symbolId) return;
     this.symbolId = id;
     const first = !this.mat.map;
-    this.mat.map = this.mat.emissiveMap = this.mat.bumpMap = symbolTexture(id);
-    this.mat.bumpScale = scene3d.reels.relief;
+    this.mat.map = symbolTexture(id);
     if (first) this.mat.needsUpdate = true;
     this.art.visible = true;
   }

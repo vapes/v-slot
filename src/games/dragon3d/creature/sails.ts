@@ -1,4 +1,4 @@
-import { BufferAttribute, Color, type MeshStandardMaterial, type Object3D, SkinnedMesh } from 'three';
+import { BufferAttribute, Color, FrontSide, type MeshStandardMaterial, type Object3D, SkinnedMesh } from 'three';
 import { scene3d } from '../config';
 
 const { sails } = scene3d.dragon;
@@ -28,6 +28,8 @@ export function cutSails(scene: Object3D): void {
   cut.setIndex(new BufferAttribute(new Indices(thin), 1));
   const material = (body.material as MeshStandardMaterial).clone();
   material.transparent = true;
+  material.forceSinglePass = true; // a sheet: no second pass for its back
+  (body.material as MeshStandardMaterial).side = FrontSide; // a closed body: its inside is never seen
   const mesh = new SkinnedMesh(cut, material);
   mesh.name = 'sails';
   mesh.frustumCulled = false;

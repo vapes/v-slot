@@ -1,9 +1,9 @@
 import { BufferGeometry, Float32BufferAttribute, Mesh, MirroredRepeatWrapping, NoColorSpace, ShaderMaterial, type Texture, Vector3 } from 'three';
 import { scene3d } from '../config';
-import { NOISE } from '../gl/noise';
+import { NOISE, noiseUniform } from '../gl/noise';
 import type { WorldUniforms } from './uniforms';
 
-const COLS = 96, ROWS = 180;
+const COLS = 60, ROWS = 112;
 /** How far the relief continues beyond the screen (mirrored), so camera moves never show an edge. */
 const MARGIN = 0.12;
 
@@ -55,7 +55,7 @@ export function buildScenery(u: WorldUniforms, art: Texture, depth: Texture, ray
   art.flipY = false;
   art.needsUpdate = true;
   const mesh = new Mesh(g, new ShaderMaterial({
-    uniforms: { ...u, uArt: { value: art }, uPixel: { value: 1 / (art.image as HTMLImageElement).height } },
+    uniforms: { ...u, ...noiseUniform(), uArt: { value: art }, uPixel: { value: 1 / (art.image as HTMLImageElement).height } },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
       void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
@@ -84,14 +84,18 @@ export function buildScenery(u: WorldUniforms, art: Texture, depth: Texture, ray
         col = mix(col, vec3(0.32, 0.38, 0.72) * (0.55 + 0.6 * base.b), cloud * sky * 0.45);
 
         // coins twinkle
-        vec2 cell = floor(vUv * vec2(90.0, 200.0));
-        float tw = pow(max(sin(uTime * (1.2 + 2.0 * hash(cell)) + hash(cell + 5.0) * 40.0), 0.0), 24.0) * step(0.8, hash(cell + 9.0));
-        col += vec3(1.0, 0.85, 0.5) * tw * coins * smoothstep(0.55, 0.95, base.r) * smoothstep(0.7, 0.0, length(fract(vUv * vec2(90.0, 200.0)) - 0.5)) * 0.9;
+        if (coins > 0.0) {
+          vec2 cell = floor(vUv * vec2(90.0, 200.0));
+          float tw = pow(max(sin(uTime * (1.2 + 2.0 * hash(cell)) + hash(cell + 5.0) * 40.0), 0.0), 24.0) * step(0.8, hash(cell + 9.0));
+          col += vec3(1.0, 0.85, 0.5) * tw * coins * smoothstep(0.55, 0.95, base.r) * smoothstep(0.7, 0.0, length(fract(vUv * vec2(90.0, 200.0)) - 0.5)) * 0.9;
+        }
 
         // light of the dragon's fire: edges facing the player's side catch it
-        float lum = dot(base, vec3(0.3, 0.5, 0.2));
-        float edge = lum - dot(texture2D(uArt, vUv + vec2(-1.5, -2.0) * uPixel).rgb, vec3(0.3, 0.5, 0.2));
-        col += vec3(1.0, 0.45, 0.12) * uFlash * (lum * 0.55 + max(edge, 0.0) * 2.2) * smoothstep(0.0, 0.25, vUv.y);
+        if (uFlash > 0.004) {
+          float lum = dot(base, vec3(0.3, 0.5, 0.2));
+          float edge = lum - dot(texture2D(uArt, vUv + vec2(-1.5, -2.0) * uPixel).rgb, vec3(0.3, 0.5, 0.2));
+          col += vec3(1.0, 0.45, 0.12) * uFlash * (lum * 0.55 + max(edge, 0.0) * 2.2) * smoothstep(0.0, 0.25, vUv.y);
+        }
 
         // Dragon's Nest: cold night, only the embers stay warm
         vec3 cold = vec3(0.20, 0.34, 0.80) * dot(col, vec3(0.35, 0.45, 0.2)) * 1.15;

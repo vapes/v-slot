@@ -99,9 +99,10 @@ export async function paintSkin(diffusePng, normalPng, reliefPath, partsDir) {
   }
   const out = (buf, channels) => sharp(buf, { raw: { width: w, height: h, channels } });
   return {
-    color: await out(color, 4).webp({ quality: 82 }).toBuffer(),
+    // painted at 2048, shipped at 1024: on a phone the head is ≈250 px wide, and every doubling costs 4 × the memory
+    color: await out(color, 4).resize(1024).webp({ quality: 86 }).toBuffer(),
     glow: await out(glow, 3).resize(512).webp({ quality: 80 }).toBuffer(),
-    normal: await out(bump, 3).webp({ quality: 80 }).toBuffer(),
-    gloss: await out(gloss, 3).resize(1024).webp({ quality: 75 }).toBuffer(),
+    normal: await out(bump, 3).resize(1024).webp({ quality: 84 }).toBuffer(),
+    gloss: await out(gloss, 3).resize(512).webp({ quality: 75 }).toBuffer(),
   };
 }

@@ -15,6 +15,7 @@ import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTTextureWebP, KHRMaterialsPBRSpecularGlossiness } from '@gltf-transform/extensions';
 import { dedup, meshopt, prune, resample } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
+import { lightBaby } from './model/baby.mjs';
 import { fiveFingers } from './model/fingers.mjs';
 import { fourLegs } from './model/four-legs.mjs';
 import { sculptedHead } from './model/head.mjs';
@@ -47,6 +48,7 @@ sculptedPaws(doc, mesh, PARTS);
 sculptedWings(doc, mesh, PARTS, moveSails(mesh, doc.getRoot().listSkins()[0].listJoints().map(j => j.getName())));
 for (const v of mesh.verts) v.uv = [v.uv[0], (v.uv[1] * SIZE.w) / SIZE.h]; // the atlas grew downwards
 writeMesh(doc, mesh);
+await lightBaby(doc);
 
 doc.createExtension(EXTTextureWebP).setRequired(true);
 for (const m of root.listMaterials()) {

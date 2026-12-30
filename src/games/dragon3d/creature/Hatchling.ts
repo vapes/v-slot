@@ -2,7 +2,7 @@ import {
   type AnimationAction, AnimationMixer, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D, SphereGeometry, Vector3,
 } from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import { dragonModel, symbolTexture } from '../assets';
+import { babyModel, symbolTexture } from '../assets';
 import { scene3d } from '../config';
 import { clamp01, easeOutBack } from '../gl/Timeline';
 import type { Pose } from './flight';
@@ -48,7 +48,7 @@ export class Hatchling extends Group {
     });
     this.core.scale.set(EGG.rx * 0.86, EGG.ry * 0.86, EGG.rx * 0.86);
 
-    const { scene, animations } = dragonModel();
+    const { scene, animations } = babyModel();
     const model = clone(scene);
     model.traverse((o) => {
       if (o.name.startsWith('head1')) this.head = o;

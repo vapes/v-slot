@@ -174,7 +174,8 @@ export class DragonGame {
       this.breath.update(dt);
       this.world.update(dt, this.fire.glow);
       parts.forEach(p => p.update(dt));
-    });
+    }, () => this.paytable.isOpen);
+    this.hatch.ready();
     keepScreenAwake(); // a running game must not let the device sleep
     installQaHooks({
       spin: () => this.loop.onSpinPressed(),

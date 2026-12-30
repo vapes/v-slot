@@ -65,6 +65,13 @@ Model: "Red Dragon" by absol, **CC BY 4.0 — the credit in the paytable footer 
 ## Performance
 Instanced coins / fire, GPU-only particle motion, an invisible depth card stops the background shaders behind the reels (off while they are broken, `World.hole`), resolution ≤ 2× and lowered in steps when frames take longer than `scene3d.slowFrameMs` (`?force=quality` in dev keeps it).
 
+- **Noise is a picture.** `fbm()` of `gl/noise.ts` looks into one 512 px texture painted at the start (fire, lava, clouds, burning borders); do not go back to octaves in the shader.
+- **Overdraw:** the frame is drawn without its empty middle (`frame.hole`), symbols read their picture once and have no bump map, the body of the dragon is one-sided (sculpted parts must look outwards: `parts.mjs`), the fire is hidden without living particles.
+- **Babies** are a light copy of the dragon (node `baby` of the glb, `tools/model/baby.mjs`, 17 k triangles instead of 48 k).
+- **Memory:** the atlas of the dragon is painted at 2048 px and shipped at 1024 px (`skin.mjs`): 4 × less than before, no difference on a phone screen.
+- **No shader is built during the game:** `Stage.start` compiles all layers, also what is hidden. A new effect must be in the scene at the start; `HatchShow.sample` stands in for the babies.
+- **Weak devices** (`scene3d.weak`: `deviceMemory` in GB) start at a lower resolution. Nothing is drawn under the open paytable.
+
 ## Loading
 The engine loading screen (`index.html` + `engine/ui/loadingScreen.ts`) shows the egg (`manifest.loadingArt`) filling with colour; `assets.ts` reports the progress, shares of the bar in `scene3d.loadWeights`.
 

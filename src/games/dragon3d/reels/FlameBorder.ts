@@ -1,6 +1,6 @@
 import { AdditiveBlending, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
 import { scene3d } from '../config';
-import { NOISE } from '../gl/noise';
+import { NOISE, noiseUniform } from '../gl/noise';
 
 /**
  * Burning rectangle outline (anticipating column, sticky wild): flames lick up from the border.
@@ -14,7 +14,7 @@ export class FlameBorder extends Mesh<PlaneGeometry, ShaderMaterial> {
   constructor(w: number, h: number, reach: number, order: number, heat = 1) {
     super(new PlaneGeometry(w + reach * 2, h + reach * 2), new ShaderMaterial({
       transparent: true, depthWrite: false, blending: AdditiveBlending,
-      uniforms: { uTime: { value: Math.random() * 20 }, uAlpha: { value: 0 } },
+      uniforms: { uTime: { value: Math.random() * 20 }, uAlpha: { value: 0 }, ...noiseUniform() },
       vertexShader: /* glsl */ `
         varying vec2 vP;
         void main() {

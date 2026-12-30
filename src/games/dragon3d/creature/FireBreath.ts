@@ -3,7 +3,7 @@ import {
   OneMinusSrcAlphaFactor, PlaneGeometry, PointLight, ShaderMaterial, Vector3,
 } from 'three';
 import { scene3d } from '../config';
-import { NOISE } from '../gl/noise';
+import { NOISE, noiseUniform } from '../gl/noise';
 
 /** How a jet looks: density, thickness and flight time. */
 export interface JetShape { rate: number; size: number; life: number; spread: number }
@@ -24,8 +24,10 @@ export class FireBreath {
   private next = 0;
   private carry = 0;
   private time = 0;
+  /** When the last particle burns out: without any, nothing is drawn. */
+  private until = 0;
   private power = 0;
-  private uniforms = { uTime: { value: 0 } };
+  private uniforms = { uTime: { value: 0 }, ...noiseUniform() };
   private lightAt = new Vector3();
 
   constructor() {
@@ -115,6 +117,7 @@ export class FireBreath {
     origin.setXYZ(i, o.x, o.y, o.z);
     travel.setXYZ(i, v.x, v.y, v.z);
     data.setXYZW(i, this.time - age, life, size, Math.random());
+    this.until = Math.max(this.until, this.time + life);
     for (const a of this.attrs) {
       a.addUpdateRange(i * a.itemSize, a.itemSize);
       a.needsUpdate = true;
@@ -125,6 +128,7 @@ export class FireBreath {
   update(dt: number): void {
     this.time += dt / 60;
     this.uniforms.uTime.value = this.time;
+    this.mesh.visible = this.time < this.until;
     const flicker = 0.82 + 0.18 * Math.sin(this.time * 31) * Math.sin(this.time * 17.3);
     this.glow += (this.power - this.glow) * Math.min(1, dt * (this.power > this.glow ? 0.3 : 0.07));
     this.power *= 0.8 ** dt;

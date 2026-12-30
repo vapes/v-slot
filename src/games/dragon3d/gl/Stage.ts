@@ -34,11 +34,13 @@ export class Stage {
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.autoClear = false;
     this.renderer.localClippingEnabled = true;
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV; // asking for errors waits for the compiler
     const d = scene3d.cameraDistance;
     this.camera = new PerspectiveCamera((2 * Math.atan(H / 2 / d) * 180) / Math.PI, W / H, 100, d * 5);
     this.camera.position.set(W / 2, -H / 2, d);
     this.worldCamera = new PerspectiveCamera(scene3d.worldFov, W / H, 1, 900);
-    this.quality = Math.min(window.devicePixelRatio || 1, scene3d.maxResolution);
+    const { deviceMemory = 8 } = navigator as Navigator & { deviceMemory?: number }; // GB, Chrome only
+    this.quality = Math.min(window.devicePixelRatio || 1, deviceMemory <= scene3d.weak.memory ? scene3d.weak.resolution : scene3d.maxResolution);
     document.body.appendChild(this.canvas);
     fitCanvas({ canvas: this.canvas }, W, () => view.fit());
     this.resize();
@@ -47,14 +49,16 @@ export class Stage {
 
   get canvas(): HTMLCanvasElement { return this.renderer.domElement; }
 
-  start(update: (dt: number) => void): void {
-    // shaders of things that are still hidden (splinters, babies): no hitch in the middle of a flight
-    this.renderer.compile(this.main, this.camera);
+  /** `covered`: the game goes on, but nobody sees it (paytable), so nothing is drawn. */
+  start(update: (dt: number) => void, covered: () => boolean): void {
+    // shaders of things that are still hidden (splinters, babies, coins): no hitch in the middle of a show
+    for (const layer of [this.main, this.hud, this.over]) this.renderer.compile(layer, this.camera);
     this.renderer.setAnimationLoop((now: number) => {
       const ms = now - this.last;
       if (ms < FRAME_MS * 0.9) return; // 120 Hz screens: 60 fps is enough
       this.last = now;
       update(Math.min(ms / FRAME_MS, MAX_DT));
+      if (covered()) return;
       this.adapt(ms); // before the drawing: a new size empties the canvas, the player would see a blank frame
       this.render();
     });

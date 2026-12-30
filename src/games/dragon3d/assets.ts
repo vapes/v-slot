@@ -1,5 +1,6 @@
-import { type AnimationClip, CanvasTexture, type Object3D, SRGBColorSpace, type Texture, TextureLoader } from 'three';
+import { type AnimationClip, CanvasTexture, type Object3D, type SkinnedMesh, SRGBColorSpace, type Texture, TextureLoader } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { assetUrl, cellSymbol, cellValue, trackProgress } from '@/engine/headless';
 import { config, scene3d } from './config';
@@ -20,6 +21,8 @@ const ui = new Map<UiSprite, Texture>();
 let wall: Texture | null = null;
 const art = new Map<keyof typeof ART, Texture>();
 let model: DragonModel | null = null;
+/** The same dragon with far fewer triangles (node `baby`, tools/model/baby.mjs). */
+let baby: DragonModel | null = null;
 
 /** Symbols and controls (tools/art/atlas.py), scenery and the rigged dragon (tools/prepare-model.mjs). */
 export async function loadAssets(anisotropy: number, onProgress: (value: number) => void): Promise<void> {
@@ -49,8 +52,16 @@ export async function loadAssets(anisotropy: number, onProgress: (value: number)
     load('symbols/_wall.jpg').then((t) => { wall = t; }),
     ...(Object.keys(ART) as (keyof typeof ART)[]).map(loadArt),
   ]);
-  cutSails(gltf.scene);
-  model = gltf;
+  const { scene: big, animations } = gltf;
+  const small = clone(big);
+  for (const [root, isBaby] of [[big, false], [small, true]] as const) {
+    const meshes: Object3D[] = [];
+    root.traverse((o) => { if ((o as SkinnedMesh).isSkinnedMesh) meshes.push(o); });
+    meshes.filter(m => (m.name === 'baby') !== isBaby).forEach(m => m.removeFromParent());
+    cutSails(root);
+  }
+  model = { scene: big, animations };
+  baby = { scene: small, animations };
 }
 
 /** Art of a cell; a cell with a value ("wild:3") gets its multiplier in place of the painted word (kept for the next time). */
@@ -123,4 +134,9 @@ export function artTexture(name: keyof typeof ART): Texture {
 export function dragonModel(): DragonModel {
   if (!model) throw new Error('dragon.glb is not loaded');
   return model;
+}
+
+export function babyModel(): DragonModel {
+  if (!baby) throw new Error('dragon.glb is not loaded');
+  return baby;
 }
