@@ -16,10 +16,26 @@ export function surface({ verts }, tris, from, dir) {
     s.copy(from).sub(a);
     const u = s.dot(p) / det, v = d.dot(q.crossVectors(s, e1)) / det, k = e2.dot(q) / det;
     if (u < -1e-4 || v < -1e-4 || u + v > 1.0001 || k <= 0 || (best && k <= best.k)) continue;
-    const near = verts[t[u > 0.5 ? 1 : v > 0.5 ? 2 : 0]];
-    best = { k, j: near.j, w: near.w };
+    best = { k, t, bary: [1 - u - v, u, v] };
   }
-  return best && { p: from.clone().addScaledVector(d, best.k), j: best.j, w: best.w };
+  if (!best) return null;
+  // Match the neck's deformation at the hit. Taking the nearest vertex
+  // instead pulls corners of adjacent plates apart as the head turns.
+  const weights = new Map();
+  best.t.forEach((index, i) => {
+    const { j, w } = verts[index];
+    j.forEach((id, c) => {
+      const weight = best.bary[i] * w[c];
+      if (weight > 0) weights.set(id, (weights.get(id) ?? 0) + weight);
+    });
+  });
+  const strongest = [...weights].sort((a, b) => b[1] - a[1]).slice(0, 4);
+  const sum = strongest.reduce((s, pair) => s + pair[1], 0);
+  while (strongest.length < 4) strongest.push([0, 0]);
+  return {
+    p: from.clone().addScaledVector(d, best.k),
+    j: strongest.map(pair => pair[0]), w: strongest.map(pair => pair[1] / sum),
+  };
 }
 
 /** Overlapping plates along the underside of the neck; `point` = how far their middles reach ahead (V shape). `line`: axis points from the chin to the chest. */
@@ -40,11 +56,11 @@ export function scutes(mesh, body, { line, plates, arc, lift, point = 0, sides =
     });
   };
   for (let i = 0; i < plates; i++) {
-    const rows = [row(i / plates, lift), row((i + 0.5) / plates, lift * 0.75), row((i + 1.15) / plates, lift * 0.2)];
+    const rows = [row(i / plates, lift * .55), row((i + 0.22) / plates, lift), row((i + .74) / plates, lift * .77), row((i + 1.2) / plates, -.04)];
     if (rows.flat().includes(null)) { console.log('no skin for throat plate', i, rows.map(r => r.filter(h => !h).length)); continue; }
     const first = verts.length;
-    rows.forEach((r, v) => r.forEach(h => verts.push({ p: h.p.toArray(), n: h.n.toArray(), uv: at(PATCH_AT.scute, h.k, v / 2), j: [...h.j], w: [...h.w] })));
-    for (let v = 0; v < 2; v++) {
+    rows.forEach((r, v) => r.forEach(h => verts.push({ p: h.p.toArray(), n: h.n.toArray(), uv: at(PATCH_AT.scute, h.k, v / (rows.length - 1)), j: [...h.j], w: [...h.w] })));
+    for (let v = 0; v < rows.length - 1; v++) {
       for (let s = 0; s < sides; s++) {
         const a = first + v * (sides + 1) + s, b = a + sides + 1;
         tris.push([a, b, a + 1], [a + 1, b, b + 1]);

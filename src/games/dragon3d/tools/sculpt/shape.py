@@ -13,7 +13,7 @@ HORNS = [
     dict(points=[[2.0, -0.9, 2.3, 0.72], [3.0, -2.6, 2.9, 0.68], [4.0, -4.3, 3.7, 0.45], [4.4, -5.5, 5.2, 0.03]], rings=7, depth=0.16),
     dict(points=[[0.7, 0.7, 3.7, 0.5], [0.95, -0.3, 5.3, 0.42], [1.15, -0.9, 7.3, 0.03]], rings=6, depth=0.14),
 ]
-BROW = dict(points=[[1.0, 3.9, 2.6, 0.24], [1.5, 3.1, 3.05, 0.38], [1.98, 1.9, 3.5, 0.46], [2.4, 0.4, 3.75, 0.46], [2.75, -1, 4.3, 0.28], [3.0, -2, 4.9, 0.03]], rings=6, depth=0.35)
+BROW = dict(points=[[1.0, 3.9, 2.6, 0.24], [1.65, 3.1, 2.98, 0.44], [2.1, 1.9, 3.38, 0.51], [2.4, 0.4, 3.75, 0.46], [2.75, -1, 4.3, 0.28], [3.0, -2, 4.9, 0.03]], rings=6, depth=0.35)
 CHEEK = [[1.75, 3.6, 0.95, 0.25], [2.25, 1.8, 1.0, 0.42], [2.55, 0.2, 0.75, 0.5], [2.6, -1, 0.5, 0.4]]
 
 
@@ -43,13 +43,19 @@ FLAMES = [
 
 
 def fangs(edge, down, first, last, count, big):
-    """Teeth along the edge of a jaw: [u of the long ones] in `big`."""
+    """Recurved teeth with stout roots and slightly staggered, inward-facing tips."""
     out = []
-    for u in np.linspace(first, last, count):
-        w = float(edge.at(u)[0]) - 0.2
-        size = 0.42 + 0.7 * max(np.exp(-((u - b) / 0.22) ** 2) for b in big) + 0.08 * np.sin(u * 9)
-        r = 0.11 + 0.1 * size
-        out.append(Tube([[w, u, 0.2 * down, r], [w + 0.05, u, -down * size * 0.6, r * 0.7], [w - 0.04, u - 0.12 * size, -down * size * 1.15, 0.015]], steps=6))
+    for i, u in enumerate(np.linspace(first, last, count)):
+        u += 0.046 * np.sin(i * 5.3 + down)
+        canine = max(np.exp(-((u - b) / 0.29) ** 2) for b in big)
+        w = float(edge.at(u)[0]) - (0.17 if down > 0 else 0.26)
+        size = 0.48 + 0.77 * canine + 0.10 * np.sin(u * 9) + 0.044 * np.cos(i * 4)
+        r = 0.112 + 0.095 * size
+        sweep = size * (0.20 + 0.075 * np.cos(i * 3.7))
+        out.append(Tube([[w, u, 0.16 * down, r * 1.13],
+                         [w + 0.05, u + 0.04, -down * size * 0.32, r * 0.91],
+                         [w + 0.045, u - sweep * 0.17, -down * size * 0.78, r * 0.57],
+                         [w - 0.055, u - sweep, -down * size * 1.13, 0.018]], steps=10))
     return out
 
 
@@ -83,7 +89,15 @@ def head(voxel):
     c.add(EYE, 0.02)
     for way in (1, -1):  # eyelids
         c.add(Tube([[1.72, 3.45, 2.0, 0.09], [2.08, 3.05, 2.12 + 0.36 * way, 0.13], [2.24, 2.45, 2.17 + 0.42 * way, 0.15], [2.12, 1.65, 2.2, 0.12]]), 0.12)
-    c.add(Tube(**BROW), 0.22)
+    # Inner canthus joins the lids where the eye turns under the nasal bridge.
+    c.add(Tube([[1.65, 3.28, 2.45, .11], [1.71, 3.31, 2.09, .116],
+                [1.77, 3.17, 1.78, .09]], steps=10), .085)
+    # Fold under the eye, the outer brow and a second ridge over the cheek.
+    c.add(Tube([[1.67, 3.56, 1.87, 0.065], [2.26, 2.49, 1.55, 0.11],
+                [2.36, 1.59, 1.73, 0.13], [2.49, 0.62, 2.28, 0.06]]), 0.1)
+    c.add(Tube(**BROW), 0.21)
+    c.add(Tube([[1.39, 4.52, 1.05, 0.04], [1.91, 3.64, 1.35, 0.13],
+                [2.28, 2.0, 1.27, 0.16], [2.62, 0.85, 1.52, 0.12]]), 0.16)
     for h in HORNS:
         c.add(Tube(**h, steps=36), 0.22)
         x, u, v, r = h['points'][0]
@@ -102,6 +116,7 @@ def jaw(voxel):
     c.cut(TROUGH, 0.12)
     c.add(Tube([[float(jaws.at(u)[0]) - 0.04, u, -0.04, 0.17] for u in (0.4, 2, 3.5, 5, 6.3, 7)] + [[0.45, 7.5, 0, 0.17], [0, 7.65, 0, 0.17]], steps=30), 0.2)
     c.add(TONGUE, 0.08)
+    c.cut(Tube([[0., 1.6, 0.35, 0.05], [0., 3.4, 0.47, 0.105], [0., 5.7, 0.30, 0.045]]), 0.08)
     for s in FLAMES:
         c.add(s, 0.28)
     for t in LOWER:

@@ -67,7 +67,7 @@ def finish(p, c, height, bone, shine):
 
 
 def paint_arm(p):
-    height, luck = scales(p, np.full(len(p), 0.42), seed=8)
+    height, luck, _ = scales(p, np.full(len(p), 0.42), seed=8)
     c = ramp(SKIN, 0.2 + 0.5 * luck) * (0.42 + 0.72 * height[:, None])
     plate, along, n = nearest(PLATES, p)
     on = 1 - step(0.02, 0.1, plate)

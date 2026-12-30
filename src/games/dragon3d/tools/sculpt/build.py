@@ -3,7 +3,8 @@
   uv venv -p 3.13 /tmp/blender && uv pip install -p /tmp/blender/bin/python bpy==5.2.6 pillow scikit-image scipy
   /tmp/blender/bin/python src/games/dragon3d/tools/sculpt/build.py src/games/dragon3d/art/sculpt <head | jaw | paw | arm | strut>
 
-clay.py = distance fields, shape.py + paint.py = skull and jaw, paw.py = front paw, wing.py = wing bones.
+clay.py = distance fields, shape.py + paint.py = skull and jaw, paw.py = front paw, wing.py = wing bones,
+horns.py = keratin of the horns. Head and jaw: sculpt and paint by Igor Bondarenko (fork zestranec/v-slot).
 Of head and jaw only one half is built. model/head.mjs, paws.mjs and wings.mjs put the
 parts on the skeleton: run `npm run dragon3d:model` afterwards.
 """
@@ -18,15 +19,16 @@ from PIL import Image
 from skimage.measure import marching_cubes
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import horns  # noqa: E402
 import paw  # noqa: E402
 import shape  # noqa: E402
 import wing  # noqa: E402
 from paint import paint  # noqa: E402
 
 OUT = sys.argv[1]
-VOXEL = float(os.environ.get('VOXEL', 0.04))
+VOXEL = float(os.environ.get('VOXEL', 0.032 if sys.argv[2] in ('head', 'jaw') else 0.04))
 SIZE = {'head': 1024, 'jaw': 512, 'paw': 512, 'arm': 512, 'strut': 208}[sys.argv[2]]  # px of the maps
-FACES = {'head': 6200, 'jaw': 2600, 'paw': 3000, 'arm': 2800, 'strut': 260}
+FACES = {'head': 12800, 'jaw': 5900, 'paw': 3000, 'arm': 2800, 'strut': 260}
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -128,13 +130,16 @@ def build(name, sculpt, paint):
     points, faces = points * clay.voxel + clay.low, faces[:, ::-1]
     low = light_mesh(name, points, faces)
     color, glow, rough, push = paint(points)
-    high = make(name, points, faces)
-    high = make(name + '-high', points + normals(high) * push[:, None], faces)
+    base = make(name, points, faces)
+    displaced = points + normals(base) * push[:, None]
+    bpy.data.objects.remove(base, do_unlink=True)  # it would shade every valley of the dense one
+    high = make(name + '-high', displaced, faces)
     for key, values in (('paint', color), ('shine', glow), ('matt', np.repeat(rough[:, None], 3, 1))):
         attribute(high, key, values)
     print(name, len(faces), '→', len(low.data.polygons))
-    dark = 0.5 + 0.5 * bake(low, high, 'ao') ** 1.2
-    maps['color'] = bake(low, high, 'paint') * dark
+    pigment = bake(low, high, 'paint')
+    bone = np.clip((pigment[:, :, 1:2] - 0.44) * 2.8, 0, 1)  # pale teeth stay light in the dark of the mouth
+    maps['color'] = pigment * (1 - (0.51 - 0.29 * bone) * (1 - bake(low, high, 'ao')))
     maps['glow'] = bake(low, high, 'shine')
     maps['rough'] = bake(low, high, 'matt')
     maps['normal'] = bake(low, high, None)
@@ -158,6 +163,8 @@ if name in shape.FRAMES:
     maps, part = build(name, {'head': shape.head, 'jaw': shape.jaw}[name], lambda p: paint(name, p))
 else:
     maps, part = build(name, *{'paw': (paw.sculpt, paw.paint), 'arm': (wing.arm, wing.paint_arm), 'strut': (wing.strut, wing.paint_strut)}[name])
+if name == 'head':
+    horns.sheath(part, maps['color'], maps['rough'][..., 0])
 for key, picture in maps.items():
     picture = (np.clip(picture, 0, 1) * 255).astype(np.uint8)
     Image.fromarray(picture if key != 'rough' else picture[..., 0]).save(f'{OUT}/{name}-{key}.webp', quality=92, method=6)

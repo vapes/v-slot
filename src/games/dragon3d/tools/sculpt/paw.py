@@ -72,7 +72,7 @@ def paint(p):
     is_claw = (1 - step(0.015, 0.05, claw)) * step(0.02, 0.05, cuff)
     is_plate = (1 - step(0.02, 0.1, plate)) * (1 - is_claw)
     size = 0.4 - 0.1 * step(1, 3, u)
-    height, luck = scales(p, size, seed=5)
+    height, luck, _ = scales(p, size, seed=5)
     under = np.clip((v + 0.9) / 2.2, 0, 1)
     c = ramp(SKIN, under) * (0.84 + 0.32 * luck[:, None])
     c = c * (np.array([0.46, 0.32, 0.36]) + np.array([0.74, 0.8, 0.76]) * height[:, None])

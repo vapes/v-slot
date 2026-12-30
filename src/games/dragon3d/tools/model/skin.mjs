@@ -1,4 +1,5 @@
 import sharp from 'sharp';
+import { BACK, CLAW, finish, garnet, HORN, shade } from './garnet.mjs';
 import { membrane, WING_AT, WING_FROM, wingHeight } from './membrane.mjs';
 import { both, clamp, dent, mix, pixel, ramp, raw, smooth } from './paint.mjs';
 import { PATCH_AT } from './parts.mjs';
@@ -12,13 +13,9 @@ const onNeck = (x, y) => x < 392 && y > 392 && y < 592;
 const onBody = (x, y) => x < 470 && y < 392 && !(x > 340 && y > 296);
 const inPaws = (x, y) => (x > 470 && x < 810 && y > 180 && y < 440) || (x > 775 && y < 105) || (x > 820 && y > 780 && y < 925);
 
-const HORN = [[46, 16, 12], [112, 48, 26], [176, 98, 48], [232, 172, 98]];
-const CLAW = [[84, 38, 18], [176, 104, 44], [236, 184, 96], [255, 232, 170]];
 const FIRE = [[150, 26, 4], [240, 96, 10], [255, 190, 50], [255, 244, 170]];
-const BACK = [[92, 14, 74], [158, 14, 34], [204, 34, 14]];
-
-/** Scales deepen the colour between them and catch light on top. */
-const shade = (c, s, k = 1) => c.map((v, i) => v * (1 - k + k * ([0.5, 0.34, 0.4][i] + [0.85, 0.95, 0.9][i] * s)));
+/** Parts sculpted in the colours of fire: repainted here. */
+const FIERY = ['paw', 'arm', 'strut'];
 
 /** teal model → the 2D game's dragon: colour, glow, normal and roughness map of the bigger atlas. */
 export async function paintSkin(diffusePng, normalPng, reliefPath, partsDir) {
@@ -27,7 +24,7 @@ export async function paintSkin(diffusePng, normalPng, reliefPath, partsDir) {
   const color = Buffer.alloc(w * h * 4), glow = Buffer.alloc(w * h * 3), bump = Buffer.alloc(w * h * 3), gloss = Buffer.alloc(w * h * 3);
   const put = (x, y, c, a, g, n, rough, solid = 255) => {
     const i = y * w + x;
-    color.set([...c.map(clamp), a], i * 4); glow.set(g.map(clamp), i * 3); bump.set(n.map(clamp), i * 3); gloss.set([solid, clamp(rough * 255), 0], i * 3);
+    color.set([...(solid ? finish(c, rough, g) : c).map(clamp), a], i * 4); glow.set(g.map(clamp), i * 3); bump.set(n.map(clamp), i * 3); gloss.set([solid, clamp(rough * 255), 0], i * 3);
   };
   const layer = (n) => (x, y) => relief.data[((n * w + Math.min(w - 1, Math.max(0, y))) * w + Math.min(w - 1, Math.max(0, x))) * relief.c] / 255;
   const [big, small, light] = [0, 1, 2].map(layer); // see relief.py
@@ -51,21 +48,21 @@ export async function paintSkin(diffusePng, normalPng, reliefPath, partsDir) {
       c = mix(ramp(BACK, 1 - back).map(v => v * (0.95 + 0.4 * Math.min(1, lit * 2))), c, 0.1);
     } else if (inPaws(x, y)) {
       const claw = 1 - smooth(14, 40, Math.max(...old) - Math.min(...old));
-      c = mix(c.map(v => v * 1.25), ramp(CLAW, 0.12 + lit * 1.7), claw);
+      c = mix(garnet(c), ramp(CLAW, 0.12 + lit * 1.7), claw);
       scaly *= (1 - claw) * 0.7;
-    } else if (onJaw(x, y)) c = mix(c, ramp([[96, 14, 8], [214, 70, 14], [255, 176, 60]], lit * 3.4), 0.75).map(v => v * 1.25);
+    } else if (onJaw(x, y)) c = mix(c, ramp([[60, 14, 10], [150, 42, 20], [186, 88, 46]], lit * 3.4), 0.85);
     else { // grey patches of the limbs: dark crimson
       const grey = 1 - smooth(14, 44, Math.max(...c) - Math.min(...c));
-      c = mix(c, ramp(BACK, 0.3).map(v => v * (0.25 + lit * 1.7)), grey * (1 - yellow)).map((v, i) => v * [1.3, 1.05, 1][i] + [18, 0, 2][i]);
+      c = mix(c, ramp(BACK, 0.3).map(v => v * (0.25 + lit * 1.7)), grey * (1 - yellow)).map((v, i) => v * [0.86, 0.85, 0.8][i] + [8, 0, 2][i]);
       scaly *= 0.8;
       size = big;
     }
     c = mix(c, ramp(HORN, 0.05 + lit * 0.95), yellow);
     const s = size(X, Y);
-    c = mix(shade(c, s, scaly), [255, 150, 110], smooth(0.8, 1, s) * 0.16 * scaly);
+    c = shade(c, s, scaly);
     c = c.map((v, i) => v * mix([shadow, shadow, shadow], [1, 1, 1], [0.12, 0, 0.06][i])[0]); // folds stay warm
     const n = both(size === big ? flat : own, dent(size, X, Y, (size === big ? 4.2 : 2.6) * scaly));
-    return [c, 255, [0, 0, 0], n, 0.72 - 0.34 * s * scaly];
+    return [c, 255, [0, 0, 0], n, 0.74 - 0.4 * s * scaly];
   };
   for (let Y = 0; Y < 1024 * K; Y++) for (let X = 0; X < w; X++) put(X, Y, ...body((X + 0.5) / K, (Y + 0.5) / K, X, Y));
 
@@ -78,14 +75,17 @@ export async function paintSkin(diffusePng, normalPng, reliefPath, partsDir) {
         const side = Math.abs(u * 2 - 1), ridge = 1 - smooth(0, 0.1, side) * 0.12;
         const f = ramp(FIRE, 0.98 - side * 0.72 - v * 0.28).map(k => k * ridge * (0.35 + 0.65 * smooth(0, 0.14, v)));
         const dome = (X, Y) => smooth(0, 0.22, (Y - y0) / ph) * (1 - 0.5 * ((Y - y0) / ph)) - Math.abs(((X - x0) / pw) * 2 - 1) * 0.6;
-        put(x, y, f.map((k, i) => k * [0.8, 0.62, 0.4][i]), 255, f.map(k => k * 0.95 * (1 - side * 0.55)), dent(dome, x, y, 6), 0.4);
+        put(x, y, f.map((k, i) => k * [0.66, 0.48, 0.34][i]), 255, f.map(k => k * 0.38 * (1 - side * 0.55)), dent(dome, x, y, 6), 0.4);
       }
     }
   }
   for (const [name, [x0, y0, size]] of Object.entries(PART_AT)) {
     const [col, fire, nor, rough] = await Promise.all(['color', 'glow', 'normal', 'rough'].map(k => raw(`${partsDir}/${name}-${k}.webp`, k === 'rough' ? 1 : 3)));
     for (let y = 0; y < size * K; y++) {
-      for (let x = 0; x < size * K; x++) put(x0 * K + x, y0 * K + y, pixel(col, x, y), 255, pixel(fire, x, y), pixel(nor, x, y), pixel(rough, x, y)[0] / 255);
+      for (let x = 0; x < size * K; x++) {
+        const paint = pixel(col, x, y), matt = pixel(rough, x, y)[0] / 255, hot = FIERY.includes(name);
+        put(x0 * K + x, y0 * K + y, hot ? garnet(paint, matt) : paint, 255, pixel(fire, x, y).map(v => v * (hot ? 0.08 : 1)), pixel(nor, x, y), matt);
+      }
     }
   }
   const [X0, Y0, W, H] = WING_AT.map(v => v * K), [x0, y0, pw, ph] = WING_FROM;

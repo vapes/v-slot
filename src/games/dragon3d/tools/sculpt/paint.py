@@ -24,14 +24,12 @@ def mix(a, b, k):
     return a + (b - a) * (k[:, None] if np.ndim(k) else k)
 
 
-SKIN = [rgb(255, 140, 34), rgb(255, 74, 18), rgb(236, 30, 18), rgb(206, 14, 24), rgb(158, 10, 52)]  # from the lips up
-UNDER = [rgb(255, 128, 22), rgb(255, 84, 16), rgb(214, 40, 16)]  # lower jaw, from the lips down
-HORN = [rgb(196, 84, 36), rgb(240, 138, 62), rgb(228, 116, 66), rgb(160, 66, 66), rgb(70, 24, 40)]
-SPIKE = [rgb(220, 26, 20), rgb(255, 84, 22), rgb(255, 160, 50), rgb(255, 220, 140)]
-FIRE = [rgb(150, 26, 4), rgb(240, 96, 10), rgb(255, 180, 50), rgb(255, 240, 170)]
-
-
-TONGUE = [rgb(110, 6, 4), rgb(190, 24, 8), rgb(240, 64, 14), rgb(255, 104, 26)]
+SKIN = [rgb(165, 65, 34), rgb(191, 55, 24), rgb(146, 33, 25), rgb(128, 27, 24), rgb(81, 19, 28)]
+UNDER = [rgb(133, 34, 24), rgb(176, 54, 28), rgb(164, 79, 45)]
+HORN = [rgb(65, 27, 21), rgb(147, 90, 54), rgb(95, 53, 38), rgb(51, 35, 38), rgb(33, 26, 30)]
+SPIKE = [rgb(106, 35, 21), rgb(167, 78, 42), rgb(180, 122, 74), rgb(90, 62, 49)]
+ENAMEL = [rgb(100, 39, 26), rgb(216, 170, 114), rgb(243, 222, 187), rgb(251, 236, 212)]
+TONGUE = [rgb(51, 7, 12), rgb(111, 19, 26), rgb(147, 38, 40), rgb(181, 56, 49)]
 
 
 def nearest(tubes, p):
@@ -48,22 +46,30 @@ def nearest(tubes, p):
 
 
 def scales(p, size, seed=3):
-    """Pebbles of the given size spread over the surface: height 0..1 and a random number for each."""
+    """Scale shields tilt towards the nape, overlapping along a swept cheek line."""
+    x, u, v = p.T
     rng = np.random.default_rng(seed)
-    some = rng.permutation(len(p))[:60000]
-    tree, free, seeds = cKDTree(p[some]), np.ones(len(some), bool), []
-    for i, near in enumerate(tree.query_ball_point(p[some], size[some] * 0.86)):
+    q = np.stack([x, 0.76 * u, v + 0.19 * u + 0.09 * np.sin(x * 3.5 + u * 1.4)], axis=1)
+    q += 0.026 * np.sin(q[:, [1, 2, 0]] * 9.8 + q * 2.8)
+    q += 0.008 * np.sin(q[:, [2, 0, 1]] * 23. + q * 7.2)
+    some = rng.permutation(len(p))[:55000]
+    tree, free, seeds = cKDTree(q[some]), np.ones(len(some), bool), []
+    for i, index in enumerate(some):
         if free[i]:
-            seeds.append(some[i])
-            free[near] = False
+            seeds.append(index)
+            free[tree.query_ball_point(q[index], size[index] * rng.uniform(.68, 1.01))] = False
     seeds = np.array(seeds)
-    d, i = cKDTree(p[seeds]).query(p, k=6)
-    order = np.argsort(d, 1)
-    d, i = np.take_along_axis(d, order, 1), np.take_along_axis(i, order, 1)
+    d, i = cKDTree(q[seeds]).query(q, k=2)
+    cell = i[:, 0]
+    offset = (q - q[seeds[cell]]) / size[:, None]
     edge = (d[:, 1] - d[:, 0]) / size
-    dome = 1 - (d[:, 0] / size) ** 2 * 1.2
-    rise = np.clip(0.5 - (p[:, 1] - p[seeds[i[:, 0]], 1]) / size * 0.7, 0, 1)  # the rear edge stands up
-    return step(0, 0.22, edge) * np.clip(0.6 * dome + 0.4 * rise, 0, 1), rng.random(len(seeds))[i[:, 0]]
+    overlap = np.clip(.52 - offset[:, 1], 0, 1)
+    dome = np.clip(1 - (d[:, 0] / size) ** 2 * 1.25, 0, 1)
+    keel = np.exp(-13 * (offset[:, 2] ** 2 + offset[:, 0] ** 2))
+    bevel = step(-.012, .235, edge)
+    ridge = (.34 * dome + .33 * overlap + .17 * keel + .12) * bevel
+    wear = np.exp(-((edge - .19) / .094) ** 2) * overlap
+    return ridge, rng.random(len(seeds))[cell], wear
 
 
 def paint(part, p):
@@ -83,33 +89,50 @@ def paint(part, p):
     skin = (1 - is_horn) * (1 - is_spike) * (1 - is_tooth) * (1 - mouth)
 
     lip = np.exp(-((v - (0.12 if top else -0.05)) / 0.2) ** 2) * (u > 0)
-    size = 0.36 + 0.14 * step(3.5, 5, u) * step(1.4, 2.4, v) + 0.06 * step(0, -1.5, u) - 0.08 * lip
+    size = 0.305 + 0.11 * step(3.5, 5, u) * step(1.4, 2.4, v) + 0.14 * step(1.6, -1.5, u) - 0.08 * lip
     if top:
         e = np.linalg.norm((p - shape.EYE.at) / [1, 1.3, 1], axis=1)
-        size = size - 0.16 * np.exp(-((e - 0.9) / 0.5) ** 2)
-    height, luck = scales(p, size)
-
+        size = size - 0.123 * np.exp(-((e - 0.9) / 0.5) ** 2)
+    height, luck, wear = scales(p, size)
+    # Pitting across several scales, plus finer striations on each plate.
+    ripple = np.sin(17 * u + 11 * x) * np.sin(19 * v - 4.1 * x + np.sin(u * 7))
+    grain = np.sin(u * 67 + v * 31 + 1.9 * ripple) * np.cos(x * 52 - v * 41)
+    patch = np.cos(2.6 * u - 1.4 * x + v) * np.sin(3.1 * v + 1.2 * u)
+    groove = 1 - step(.02, .38, height)
     if top:
-        c = ramp(SKIN, np.clip((v + 0.1) / 4.2 + 0.1 * step(2, -2, u) - 0.05 * step(5, 8, u), 0, 1))
+        c = ramp(SKIN, np.clip((v + 0.2) / 4.2 + 0.12 * step(2, -2, u) - 0.05 * step(5, 8, u), 0, 1))
     else:
         c = ramp(UNDER, np.clip(-v / 2.0, 0, 1))
-    c = c * (0.82 + 0.36 * luck[:, None])
-    c = c * (np.array([0.46, 0.32, 0.36]) + np.array([0.74, 0.8, 0.76]) * height[:, None])
-    c = mix(c, rgb(255, 190, 130), step(0.75, 1, height) * 0.22)
-    glow = c * (lip * 0.35 + (0 if top else 0.22 * step(-1.4, 0, v)))[:, None]
-    rough = 0.68 - 0.3 * height
+    c *= (.81 + .31 * luck + .10 * patch + .035 * grain + .055 * ripple)[:, None]
+    c *= (.68 + .43 * height + .07 * wear)[:, None]
+    c = mix(c, rgb(225, 148, 79), (.13 + .17 * luck) * wear)
+    c = mix(c, rgb(65, 19, 21), lip * .56)
+    rough = np.clip(.53 + .22 * groove - .18 * height + .12 * (luck - .5) + .05 * grain, .30, .84)
+    push = (.092 * (height - .39) + .009 * wear + .004 * grain + .005 * ripple) * skin * (1 - .63 * lip)
+    glow = np.zeros_like(c)
 
     rings = np.array([h['rings'] for h in shape.HORNS])[which] if top else 1
-    ring = (along * rings) % 1
-    c = mix(c, ramp(HORN, along) * (0.62 + 0.55 * ring[:, None]), is_horn)
-    c = mix(c, ramp(SPIKE, np.clip((tip - 0.2) / 0.8, 0, 1)), is_spike)
-    rough = np.where(is_horn + is_spike > 0.5, 0.42, rough)
-    hot = ramp(FIRE, np.clip(0.12 + 0.5 * step(-0.5, 5, u) - 0.25 * step(0.1, 0.5, x) * top, 0, 1))
-    if not top:  # the tongue: a dark groove in the middle
-        tongue = 1 - step(0.02, 0.1, shape.TONGUE(x, u, v))
-        hot = mix(hot, ramp(TONGUE, np.clip(0.2 + 0.8 * step(0, 0.35, x), 0, 1)), tongue)
-    c, glow = mix(c, hot * 0.36, mouth), mix(glow, hot, mouth)
-    c, glow = mix(c, ramp([rgb(220, 120, 40), rgb(255, 214, 140), rgb(255, 244, 214)], long), is_tooth), mix(glow, rgb(120, 62, 14), is_tooth)
+    ring = (along * rings + .032 * ripple) % 1
+    grain_horn = np.sin(56 * x + 17 * v + 5.3 * u + 1.2 * ripple)
+    keratin = .8 + .21 * ring + .048 * grain_horn + .055 * ripple
+    c = mix(c, ramp(HORN, along) * keratin[:, None], is_horn)
+    c = mix(c, ramp(SPIKE, np.clip((tip - .2) / .8, 0, 1)) * keratin[:, None], is_spike)
+    rough = np.where(is_horn + is_spike > .5, .47 + .09 * grain_horn - .11 * along, rough)
+    push += (.009 * grain_horn + .006 * np.sin(along * rings * 38)) * is_horn
+
+    # Dark gums, wet tongue, warmth deep in the throat and pale enamel.
+    tissue = ramp(TONGUE, step(.0, 1.4, x) * (.58 + .14 * ripple))
+    if not top:
+        tongue = 1 - step(-.02, .1, shape.TONGUE(x, u, v))
+        tissue = mix(tissue, ramp(TONGUE, .3 + .55 * step(0, .35, x)), tongue)
+    hot = step(6.7, 0, u) * step(1.4, .2, x)
+    c = mix(c, tissue, mouth)
+    glow = mix(glow, rgb(225, 58, 12) * (.13 + .8 * hot[:, None]), mouth)
+    rough = rough * (1 - mouth) + (.24 + .04 * grain) * mouth
+    enamel = ramp(ENAMEL, step(.05, .69, long))
+    c = mix(c, enamel * (1 + .036 * np.sin(57 * u + x * 25))[:, None], is_tooth)
+    rough = rough * (1 - is_tooth) + (.22 + .18 * (1 - long)) * is_tooth
+    glow *= (1 - is_tooth[:, None])
     if top:
         hole = 1 - step(-0.02, 0.1, shape.NOSTRIL(x, u, v))
         c, glow = mix(c, rgb(34, 4, 4), hole), mix(glow, rgb(70, 12, 0), hole)
@@ -122,8 +145,11 @@ def paint(part, p):
         slit = 1 - step(0.05, 0.1, np.abs(look[:, 1] - 0.24) + 0.12 * np.abs(look[:, 2] - 0.02))
         iris = ramp([rgb(255, 250, 200), rgb(255, 206, 70), rgb(255, 120, 16), rgb(140, 24, 4)], np.clip(far, 0, 1))
         iris = mix(iris, rgb(20, 2, 0), slit)
-        c, glow, rough = mix(c, iris, ball), mix(glow, iris * 1.0, ball), np.where(ball > 0.5, 0.12, rough)
-        skin = skin * (1 - hole) * (1 - ball)
-    push = 0.075 * (height - 0.5) * skin * (1 - 0.5 * lip)
-    push += 0.006 * np.sin(along * rings * 38) * is_horn
+        # Only the exposed cap is amber. Otherwise a head-on view sees
+        # two more bright wedges inside the tear ducts, even with closed lids.
+        cap = step(-.04, .20, look[:, 0]) * step(.54, .35, np.abs(look[:, 2]))
+        c = mix(c, mix(rgb(42, 12, 12), iris, cap), ball)
+        glow = mix(glow, iris * cap[:, None], ball)
+        rough = np.where(ball > .5, .47 - .35 * cap, rough)
+        push *= (1 - hole) * (1 - ball)
     return np.clip(c, 0, 1), np.clip(glow, 0, 1), rough, push

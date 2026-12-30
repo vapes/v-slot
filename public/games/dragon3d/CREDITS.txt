@@ -2,3 +2,4 @@ dragon.glb - "Red Dragon" by absol (absol_cg)
 https://sketchfab.com/3d-models/red-dragon-d53fe00255334386a0fd1f4ac2858cab
 License: Creative Commons Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
 Changes: front legs separated from the wings, head, front paws and wing bones replaced by new sculpts, neck reshaped, fingers added, wing membranes repainted, wing and leg animations reworked, repainted textures, added scale relief, added an emissive map, removed unused animations, compressed.
+Head sculpt and paint, throat plates and the garnet look of the hide: Igor Bondarenko (github.com/zestranec/v-slot).

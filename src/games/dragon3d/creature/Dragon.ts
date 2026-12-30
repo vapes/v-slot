@@ -30,6 +30,8 @@ export class Dragon {
   private current: Clip = 'idle';
   private chain: { bone: Bone; share: number }[];
   private jaw: Bone;
+  /** How far the jaw is shut at rest, 0..1. */
+  private calm = 0;
   private head: Bone;
   private skin: MeshStandardMaterial;
   /** The wing membranes, see-through. */
@@ -166,6 +168,10 @@ export class Dragon {
 
     const open = b && b.age < b.ms + d.jawMs ? 1 : this.current === 'roar' ? 0 : this.pose ? 0.75 : 0.12 + 0.1 * Math.sin(this.time * 1.7);
     this.mouthOpen += (open - this.mouthOpen) * Math.min(1, dt * 0.22);
+    // at rest the mouth is shut but for a breath (the idle clip gapes); fire, roar and flight open it
+    const calm = !b && !this.pose && this.current === 'idle' ? d.jawRest.calm : 0;
+    this.calm += (calm - this.calm) * Math.min(1, dt * 0.12);
+    this.jaw.rotation.x += (d.jawRest.angle - this.jaw.rotation.x) * this.calm;
     this.jaw.rotateOnAxis(X, -this.mouthOpen * d.jawAngle);
     this.group.updateMatrixWorld(true);
 

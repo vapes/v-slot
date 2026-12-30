@@ -8,7 +8,7 @@ import { PART_AT } from './skin.mjs';
 const CUT = 8.4;
 /** Girth of the neck by bone. */
 const GIRTH = { neck1: 1.18, neck2: 1.42, nodo: 1.35, head1: 1.1 }; // nodo = the throat
-const THROAT = { plates: 16, arc: 1.12, lift: 0.38, point: 0.9, sides: 12 };
+const THROAT = { plates: 16, arc: 1.12, lift: 0.27, point: 0.76, sides: 16 };
 
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
