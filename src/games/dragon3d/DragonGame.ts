@@ -49,7 +49,7 @@ export class DragonGame {
   private celebration = new Celebration3D();
   private meter = new NestMeter();
   private heatBar = new HeatBar();
-  private warmth = new NestWarmth(this.math.heat, this.heatBar, this.meter);
+  private warmth = new NestWarmth(this.math.heat, this.heatBar, this.meter, this.lineInfo);
   private frame = new ReelFrame();
   private field = new Group();
   private text: FieldText;

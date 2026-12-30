@@ -45,7 +45,7 @@
       "target": { "x": 560, "y": 120, "z": 330 }
     },
     "nestMeter": { "x": 24, "y": 217, "w": 492, "h": 31, "z": 50, "spinsW": 148, "totalW": 152 },
-    "heatBar": { "labelW": 150, "fillFrames": 150, "flyMs": 620, "glow": 0.34, "beat": 7 },
+    "heatBar": { "egg": [46, 34], "countW": 90, "prizeW": 130, "fillFrames": 150, "flyMs": 620, "glow": 0.34, "beat": 7 },
     "nest": {
       "depth": 520, "heaps": [[35, 865], [90, 890], [505, 865], [450, 890]],
       "loot": { "ms": 1900, "each": 0.42, "arc": 150, "forward": 330, "small": 0.55, "spin": 1.1 }
