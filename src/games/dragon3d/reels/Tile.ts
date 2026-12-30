@@ -136,6 +136,13 @@ export class Tile extends Object3D {
   startLanding(spec: LandingConfig): void { this.land = { age: 0, spec }; }
   cancelLanding(): void { this.land = null; }
 
+  /** Light of a loose tile (place() sets that of the others), `flash` = how much more it glows. */
+  look(light: number, flash: number): void {
+    this.mat.shine.value = -1;
+    this.mat.color.setScalar(light);
+    this.mat.emissiveIntensity = scene3d.reels.selfLight * light * (1 + flash);
+  }
+
   /** Place the tile on the drum: `offset` = bounce of the whole reel, px. */
   place(offset: number, dt: number): void {
     if (this.loose) {
