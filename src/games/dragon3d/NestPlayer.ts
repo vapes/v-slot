@@ -27,7 +27,7 @@ export function nestGrid(f: FeatureRound): string[][] {
  * Plays the Dragon's Nest round decided by DragonMath (same script as the
  * engine RespinPlayer): the eggs pulse → hatch, each with its number
  * of free spins (HatchShow) → NestShow.intro (the dragon chases the babies
- * through the gates, the treasures of the nest fly onto the reels) → the first wild(s) flare up in the nest → free spins; every new WILD catches fire and sticks,
+ * through the gates, the treasures of the nest fly onto the reels) → free spins; every new WILD catches fire and sticks,
  * every egg hatches and its number flies into the counter → NestShow.outro (the dragon throws them back, "TOTAL WIN", dawn, base grid).
  */
 export class NestPlayer {
@@ -51,7 +51,6 @@ export class NestPlayer {
     let respins = f.initialRespins;
     let running = 0;
     meter.show(respins, money(0));
-    for (const c of f.initialSticky) await this.ignite(c, ms(ft.newStickyMs));
     for (const [index, step] of f.steps.entries()) {
       meter.setRespins(respins - 1);
       await this.spin(step.grid, fast);

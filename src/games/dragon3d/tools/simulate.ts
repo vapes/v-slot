@@ -6,7 +6,7 @@
  *   npm run dragon3d:sim -- show 2000000 100000 (showcase profile, custom sample sizes)
  *
  * The nest keeps its heat from spin to spin, so its RTP is measured on the long
- * run itself; the forced batch is the bought nest (always the coldest one).
+ * run itself; the forced batch is the bought nest (the same math, for the price).
  */
 // Node global (no @types/node in this browser project)
 declare const process: { argv: string[] };
@@ -63,7 +63,7 @@ for (let i = 0; i < SPINS; i++) {
   if (r.transform) { breaths++; breathWins.push(r.totalWin / LINES); }
   if (r.feature) {
     triggers++;
-    nests.push({ win: r.feature.totalWin / LINES, wilds: r.feature.initialSticky.length, gap, full });
+    nests.push({ win: r.feature.totalWin / LINES, wilds: r.feature.steps.reduce((n, x) => n + x.newSticky.length, 0), gap, full });
     gap = 0;
   }
   if (computeAnticipation(cfg, r.grid).some(Boolean)) {
@@ -85,8 +85,7 @@ for (let i = 0; i < FEATURES; i++) {
   fLines += f.totalWin - f.collect - f.fullBonus;
   respins += f.steps.length;
   hatched += f.steps.reduce((n, s) => n + (s.retrigger?.length ?? 0), 0);
-  const cells = [...f.initialSticky, ...f.steps.flatMap(s => s.newSticky)];
-  eggs += cells.length;
+  eggs += f.steps.reduce((n, s) => n + s.newSticky.length, 0);
   fMax = Math.max(fMax, f.totalWin);
 }
 
@@ -118,10 +117,7 @@ console.log(`Profile          : ${MODE}   spins: ${SPINS.toLocaleString()}   for
 console.log(`Base-game RTP    : ${pct(baseRtp)}`);
 console.log(`Feature trigger  : 1 in ${(1 / trigRate).toFixed(1)}  (${pct(trigRate)})`);
 console.log(`Nest             : mean ${nestMean.toFixed(1)} × bet, ${pct(nests.filter(n => n.full).length / nests.length)} of them opened by the full heat, longest wait ${nests.reduce((m, n) => Math.max(m, n.gap), 0)} spins`);
-for (const w of [...new Set(nests.map(n => n.wilds))].sort()) {
-  const own = nests.filter(n => n.wilds === w).map(n => n.win).sort((a, b) => a - b);
-  console.log(`  ${w} start wild(s) : ${pct(own.length / nests.length)} of nests, mean ${(own.reduce((a, b) => a + b, 0) / own.length).toFixed(1)}, median ${own[own.length >> 1].toFixed(1)}`);
-}
+console.log(`Wilds per nest   : mean ${(nests.reduce((n, x) => n + x.wilds, 0) / Math.max(1, nests.length)).toFixed(2)}, none at all in ${pct(nests.filter(n => n.wilds === 0).length / nests.length)}`);
 console.log(`Bought nest      : mean ${meanFeature.toFixed(2)} × bet  (sticky ${(fCollect / FEATURES / LINES).toFixed(2)}, lines ${(fLines / FEATURES / LINES).toFixed(2)})`);
 console.log(`Feature RTP      : ${pct(featureRtp)}`);
 console.log(`TOTAL RTP        : ${pct(baseRtp + featureRtp)}`);

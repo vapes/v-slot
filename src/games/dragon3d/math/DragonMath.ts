@@ -18,11 +18,11 @@ type Rng = () => number;
  * (dragonBreath.ts). 3+ eggs anywhere start the nest: every egg hatches
  * hatch.min…max free spins, drawn evenly; the eggs do not stay.
  *
- * Eggs of the other base spins warm the nest up (nestHeat.ts): more start
- * wilds, and a full nest opens on the next spin.
+ * Eggs of the other base spins warm the nest up (nestHeat.ts): a full nest
+ * opens on the next spin.
  *
- * Nest: treasures only. The dragon burns the start wilds into it first;
- * every wild that lands sticks too. A wild may carry a multiplier (drawn once,
+ * Nest: treasures, wilds and eggs. It starts without a wild; every wild that
+ * lands sticks to the end. A wild may carry a multiplier (drawn once,
  * when it lights up); in a line win all of them are multiplied together. Eggs
  * hatch more spins. The round ends when the spins run out, every cell holds a
  * wild, or the spin has paid `maxWin`; a round below `minWin` is never dealt.
@@ -53,8 +53,7 @@ export class DragonMath implements MathModel {
     }
     const trigger = this.scatters(result.grid);
     if (trigger.length >= need) {
-      const wilds = buy ? this.p.respin.startWilds : this.heat.wilds(bet);
-      result.feature = this.playNest(trigger, wilds, this.times(this.p.maxWin) - result.totalWin);
+      result.feature = this.playNest(trigger, this.times(this.p.maxWin) - result.totalWin);
       if (!buy) this.heat.cool(bet);
       return result;
     }
@@ -98,30 +97,20 @@ export class DragonMath implements MathModel {
     return { reel, row, symbol: hotWild(this.p.respin.sticky, this.p.wildMultipliers, this.rng), value: 0 };
   }
 
-  private playNest(trigger: [number, number][], wilds: number, cap: number): FeatureRound {
+  private playNest(trigger: [number, number][], cap: number): FeatureRound {
     const triggerSpins = trigger.map(() => this.hatch());
     const floor = this.times(this.p.respin.minWin);
     for (;;) {
-      const round = this.drawRound(trigger, triggerSpins, wilds, cap);
+      const round = this.drawRound(trigger, triggerSpins, cap);
       if (round.totalWin >= floor) return round;
     }
   }
 
-  private startWilds(count: number): StickyCell[] {
-    const { cols, rows } = this.cfg.grid;
-    const free = Array.from({ length: cols * rows }, (_, i): [number, number] => [Math.floor(i / rows), i % rows]);
-    return Array.from({ length: count }, () => {
-      const [cell] = free.splice(Math.floor(this.rng() * free.length), 1);
-      return this.stick(...cell);
-    });
-  }
-
-  private drawRound(trigger: [number, number][], triggerSpins: number[], wilds: number, cap: number): FeatureRound {
+  private drawRound(trigger: [number, number][], triggerSpins: number[], cap: number): FeatureRound {
     const { cols, rows } = this.cfg.grid;
     const wild = this.p.respin.sticky;
     const initialRespins = triggerSpins.reduce((a, b) => a + b, 0);
-    const initialSticky = this.startWilds(wilds);
-    const sticky = new Map(initialSticky.map(c => [`${c.reel},${c.row}`, c]));
+    const sticky = new Map<string, StickyCell>();
 
     const steps: FeatureStep[] = [];
     let left = initialRespins;
@@ -152,7 +141,7 @@ export class DragonMath implements MathModel {
     }
 
     return {
-      kind: 'respins', trigger, triggerSpins, initialSticky, initialRespins, steps,
+      kind: 'respins', trigger, triggerSpins, initialSticky: [], initialRespins, steps,
       reelSymbols: this.p.nest.flat(), // spinning reels show wilds and eggs as often as the strips hold them
       collect: 0, fullBonus: 0, totalWin,
     };

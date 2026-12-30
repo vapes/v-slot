@@ -12,8 +12,6 @@ export interface RespinConfig {
   sticky: string;
   /** Scatters needed anywhere on screen. */
   trigger: number;
-  /** Wilds the dragon burns into a bought nest before the first free spin (else: `heat.stages`). */
-  startWilds: number;
   /** Eggs warm the nest up from spin to spin. */
   heat: HeatConfig;
   /** A nest never pays less than this, × total bet. */

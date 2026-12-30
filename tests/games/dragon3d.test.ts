@@ -64,18 +64,11 @@ describe.each<MathMode>(['real', 'show'])('Dragon 3D math (%s profile)', (mode) 
       Object.values(seen).forEach(n => expect(Math.abs(n / mean - 1)).toBeLessThan(0.25));
     });
 
-    it('the dragon burns the start wilds anywhere before the first spin; they stay on every step', () => {
-      const cells = new Set<string>();
-      for (const r of rounds) {
-        const f = r.feature!;
-        expect(f.initialSticky).toHaveLength(2); // a first visit starts half warm
-        for (const c of f.initialSticky) {
-          cells.add(`${c.reel},${c.row}`);
-          expect(cellSymbol(c.symbol)).toBe(sticky);
-          f.steps.forEach(s => expect(s.grid[c.reel][c.row]).toBe(c.symbol));
-        }
-      }
-      expect(cells.size).toBe(20);
+    it('starts without a wild: all of them land on the reels, and they land often', () => {
+      const landed = rounds.map(r => r.feature!.steps.reduce((n, s) => n + s.newSticky.length, 0));
+      expect(rounds.every(r => r.feature!.initialSticky.length === 0)).toBe(true);
+      expect(landed.reduce((a, b) => a + b, 0) / landed.length).toBeGreaterThan(3.5);
+      expect(landed.filter(n => n === 0).length / landed.length).toBeLessThan(0.02);
     });
 
     it('always pays the promised minimum and never more than the maximum win', () => {
@@ -174,23 +167,21 @@ describe('Dragon 3D feature buy', () => {
 
 describe('Dragon 3D heat of the nest', () => {
   const profile = buildProfile(raw, strips, 'real');
-  const { heat, scatter, trigger, startWilds } = profile.respin;
-  const most = heat.stages[heat.full];
+  const { heat, scatter, trigger } = profile.respin;
   const eggsOn = (grid: string[][]) => grid.flat().filter(s => s === scatter).length;
 
-  it('every egg without a trigger counts, a full nest opens on the next spin with the most wilds, then it is cold', () => {
+  it('every egg without a trigger counts, a full nest opens on the next spin, then it is cold', () => {
     const math = new DragonMath(cfg, profile, createRng(12));
     let full = 0, chance = 0, wait = 0, longest = 0;
     for (let i = 0; i < 40_000; i++) {
-      const before = math.heat.at(100), wilds = math.heat.wilds(100), sure = math.heat.isFull(100);
+      const before = math.heat.at(100), sure = math.heat.isFull(100);
       const r = math.spin({ bet: 100 });
       wait++;
       if (sure) expect(r.feature).toBeDefined();
       if (r.feature) {
         expect(eggsOn(r.grid)).toBeGreaterThanOrEqual(trigger);
-        expect(r.feature.initialSticky).toHaveLength(wilds);
         expect(math.heat.at(100)).toBe(0);
-        if (sure) { full++; expect(wilds).toBe(most); } else chance++;
+        if (sure) full++; else chance++;
         longest = Math.max(longest, wait);
         wait = 0;
       } else expect(math.heat.at(100)).toBe(Math.min(before + eggsOn(r.grid), heat.full));
@@ -205,9 +196,9 @@ describe('Dragon 3D heat of the nest', () => {
     math.heat.add(100, heat.full);
     expect(math.heat.isFull(100)).toBe(true);
     expect(math.heat.at(200)).toBe(heat.start);
-    expect(math.spin({ bet: 100, buyFeature: true }).feature!.initialSticky).toHaveLength(startWilds);
+    expect(math.spin({ bet: 100, buyFeature: true }).feature).toBeDefined();
     expect(math.heat.isFull(100)).toBe(true);
-    expect(math.spin({ bet: 100 }).feature!.initialSticky).toHaveLength(most!);
+    expect(math.spin({ bet: 100 }).feature).toBeDefined();
   });
 
   it('is saved and restored; broken data is ignored', () => {
@@ -266,12 +257,8 @@ describe('Dragon 3D paytable promises', () => {
     for (const n of [raw.maxWin, raw.respin.minWin, raw.buyFeature.cost, raw.breath.minWin]) expect(html).toContain(`${n}×`);
     for (const n of multipliers) expect(html).toContain(`×${n}`);
     for (const n of Object.keys(raw.breath.wilds)) expect(html).toMatch(new RegExp(`<b>[^<]*\\b${n}\\b[^<]*</b>`));
-    const { full, start, stages } = raw.respin.heat;
-    const from = Object.keys(stages).map(Number).sort((a, b) => a - b);
-    from.forEach((n, i) => {
-      const range = n === full ? `${n}` : `${n}–${from[i + 1] - 1}`;
-      expect(html).toMatch(new RegExp(`<li>${range} [^<]*<b>${stages[String(n) as keyof typeof stages]}</b>`));
-    });
+    const { full, start } = raw.respin.heat;
+    expect(html).toContain(`<b>${full}</b>`);
     expect(html).toMatch(new RegExp(`\\b${start} (Яиц|Eggs)`));
     expect(raw.show.buyFeature.cost).toBe(raw.buyFeature.cost);
   });

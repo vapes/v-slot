@@ -45,7 +45,7 @@
       "target": { "x": 560, "y": 120, "z": 330 }
     },
     "nestMeter": { "x": 24, "y": 217, "w": 492, "h": 31, "z": 50, "spinsW": 148, "totalW": 152 },
-    "heatBar": { "labelW": 150, "iconW": 35, "iconH": 26, "off": 0.22, "fillFrames": 150, "flyMs": 620, "glow": 0.34, "beat": 7 },
+    "heatBar": { "labelW": 150, "fillFrames": 150, "flyMs": 620, "glow": 0.34, "beat": 7 },
     "nest": {
       "depth": 520, "heaps": [[35, 865], [90, 890], [505, 865], [450, 890]],
       "loot": { "ms": 1900, "each": 0.42, "arc": 150, "forward": 330, "small": 0.55, "spin": 1.1 }
@@ -119,7 +119,7 @@
     "autoplayPause": 250
   },
   "rtp": 0.98,
-  "buyFeature": { "cost": 36 },
+  "buyFeature": { "cost": 50 },
   "wild": "wild",
   "symbols": [
     { "id": "wild", "name": "Wild", "weight": 0 },
@@ -180,14 +180,13 @@
     "letters": ["A", "K", "Q", "J"],
     "sticky": "wild",
     "trigger": 3,
-    "startWilds": 1,
-    "heat": { "full": 40, "start": 20, "stages": { "0": 1, "20": 2, "40": 3 } },
+    "heat": { "full": 40, "start": 20 },
     "minWin": 15,
     "composition": [
-      { "wild": 1, "egg": 1, "chest": 18, "gold": 32, "crystal": 60, "goblet": 88 },
-      { "wild": 1, "egg": 1, "chest": 18, "gold": 32, "crystal": 60, "goblet": 88 },
-      { "wild": 1, "egg": 1, "chest": 18, "gold": 32, "crystal": 60, "goblet": 88 },
-      { "wild": 1, "egg": 1, "chest": 18, "gold": 32, "crystal": 60, "goblet": 88 }
+      { "wild": 3, "egg": 1, "chest": 5, "gold": 16, "crystal": 76, "goblet": 99 },
+      { "wild": 3, "egg": 1, "chest": 5, "gold": 16, "crystal": 76, "goblet": 99 },
+      { "wild": 3, "egg": 1, "chest": 5, "gold": 16, "crystal": 76, "goblet": 99 },
+      { "wild": 3, "egg": 1, "chest": 5, "gold": 16, "crystal": 76, "goblet": 99 }
     ]
   },
   "breath": { "chance": 0.0082, "minWin": 8, "great": 8, "wilds": { "4": 50, "5": 30, "6": 15, "8": 5 } },
@@ -200,7 +199,7 @@
   ],
   "show": {
     "breath": { "chance": 0.04 },
-    "rtp": 3.29,
+    "rtp": 3.33,
     "reelComposition": [
       { "egg": 4, "chest": 1, "gold": 2, "A": 4, "K": 31, "Q": 5, "J": 37 },
       { "egg": 4, "chest": 1, "gold": 2, "A": 31, "K": 5, "Q": 37, "J": 4 },
@@ -209,12 +208,12 @@
     ],
     "respin": {
       "composition": [
-        { "wild": 2, "egg": 1, "chest": 18, "gold": 32, "crystal": 60, "goblet": 88 },
-        { "wild": 2, "egg": 1, "chest": 18, "gold": 32, "crystal": 60, "goblet": 88 },
-        { "wild": 2, "egg": 1, "chest": 18, "gold": 32, "crystal": 60, "goblet": 88 },
-        { "wild": 2, "egg": 1, "chest": 18, "gold": 32, "crystal": 60, "goblet": 88 }
+        { "wild": 3, "egg": 1, "chest": 14, "gold": 26, "crystal": 64, "goblet": 92 },
+        { "wild": 3, "egg": 1, "chest": 14, "gold": 26, "crystal": 64, "goblet": 92 },
+        { "wild": 3, "egg": 1, "chest": 14, "gold": 26, "crystal": 64, "goblet": 92 },
+        { "wild": 3, "egg": 1, "chest": 14, "gold": 26, "crystal": 64, "goblet": 92 }
       ]
     },
-    "buyFeature": { "cost": 36 }
+    "buyFeature": { "cost": 50 }
   }
 }

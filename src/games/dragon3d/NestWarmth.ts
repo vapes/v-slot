@@ -40,9 +40,9 @@ export class NestWarmth {
     const eggs = grid.flatMap((col, reel) => col.flatMap((s, row) => (s === scatter ? [cellCenter(reel, row, 30)] : [])));
     if (!eggs.length) return;
     // what the bar shows on landing: the next spin may have been drawn by then
-    const [now, wilds] = [this.heat.at(this.bet), this.heat.wilds(this.bet)];
-    void Promise.all(eggs.map(from => this.meter.fly(from, scene3d.heatBar.flyMs, this.bar.tip(now)))).then(() => this.bar.set(now, wilds));
+    const now = this.heat.at(this.bet);
+    void Promise.all(eggs.map(from => this.meter.fly(from, scene3d.heatBar.flyMs, this.bar.tip(now)))).then(() => this.bar.set(now));
   }
 
-  private refresh(): void { this.bar.set(this.heat.at(this.bet), this.heat.wilds(this.bet), true); }
+  private refresh(): void { this.bar.set(this.heat.at(this.bet), true); }
 }
